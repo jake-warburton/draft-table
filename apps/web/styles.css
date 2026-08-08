@@ -847,27 +847,54 @@ h2 {
   display: none;
 }
 
+/*
+ * The app frame. On a wide screen the page itself never scrolls: the frame is exactly the
+ * viewport, the masthead sits above, and the board column scrolls inside itself while the
+ * sidebar simply fills the row it is in — no sticky positioning and no viewport arithmetic,
+ * both of which browsers disagree about, just plain flex heights.
+ */
 @media (min-width: 64rem) {
+  html, body {
+    height: 100%;
+  }
+
+  body {
+    overflow: hidden;
+  }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding-bottom: 0;
+  }
+
+  .masthead {
+    flex: none;
+  }
+
   .board {
     display: flex;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 1.5rem;
+    flex: 1;
+    min-height: 0;
   }
 
   .board-main {
     flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    padding-bottom: 1.5rem;
   }
 
-  /* The sidebar takes the whole height of the screen: the story stretches, the clock sits
-     at its foot, and both stay put while the board scrolls. */
   .board-side {
     flex: none;
     width: 19rem;
-    position: sticky;
-    top: 0.75rem;
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 4.5rem);
+    min-height: 0;
+    padding-bottom: 0.75rem;
   }
 
   .board-side #room-story:not([hidden]) {
@@ -876,10 +903,6 @@ h2 {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-  }
-
-  .board-side #room-deadline {
-    flex: none;
   }
 
   .board-side #room-story h2 {
@@ -893,6 +916,7 @@ h2 {
   }
 
   .board-side #room-deadline {
+    flex: none;
     margin: 0;
     padding: 1rem;
   }
