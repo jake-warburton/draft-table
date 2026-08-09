@@ -797,8 +797,9 @@ test("twenty-four dealt packs are globally unique and a full draft accounts for 
   const contents = dealt.map((pack) => pack.cards.map((card) => card.cardId).sort().join("|"));
   assert.equal(new Set(contents).size, 24, "no two packs hold an identical set of cards");
 
-  // The human takes the first card of every pack; the untimed room commits each pick the
-  // moment the last needed choice lands, so the whole draft runs on picks alone.
+  // The human takes the first card of every pack. Ordinary untimed picks commit as soon
+  // as the last needed choice lands; each sole-card pick gets its required five-second
+  // confirmation window, which this deterministic clock advances explicitly.
   let guard = 0;
   for (;;) {
     const snapshot = context.storage.map.get("room");
@@ -815,6 +816,13 @@ test("twenty-four dealt packs are globally unique and a full draft accounts for 
       round: snapshot.draft.round, pick: snapshot.draft.pick,
       cardInstanceId: view.pack.cards[0].instanceId
     }));
+    const queued = context.storage.map.get("room");
+    if (queued.phase === "picking" && queued.draft.round === snapshot.draft.round
+      && queued.draft.pick === snapshot.draft.pick) {
+      assert.equal(view.pack.cards.length, 1, "only the forced final pick waits in an untimed room");
+      context.clock.now = queued.deadlineAt;
+      await context.room.alarm();
+    }
   }
 
   const pools = context.storage.map.get("room").draft.pickedPools;
