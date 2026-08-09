@@ -70,7 +70,7 @@ const openBuiltClient = (t, options = {}) => {
     "join-password", "join-room", "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators",
     "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar",
     "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "play-again",
-    "room-story", "room-feed", "card-preview"];
+    "room-story", "room-feed", "card-preview", "room-export"];
   const nodes = Object.fromEntries(ids.map((id) => [id, new Element("div")]));
   const previousDocument = globalThis.document;
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -860,6 +860,9 @@ test("a completed room keeps its finish name across results renders", async (t) 
     feed: [], self: "p1"
   });
   assert.equal(nodes["room-controls"].hidden, false, "the way out is always on screen in a room");
+  // The shell ships the sidebar export hidden; the stub starts everything visible.
+  nodes["room-export"].hidden = true;
+  assert.equal(nodes["room-leave"].hidden, false, "the lobby's sidebar action is Leave");
 
   serve(socket, "phase_changed", {
     phase: "complete", status: "complete", round: 3, pick: 13, passDirection: "left", packSize: 0,
@@ -878,6 +881,11 @@ test("a completed room keeps its finish name across results renders", async (t) 
   assert.equal(nodes.export.hidden, false, "the Fabrary hand-off lives here");
   assert.equal(nodes.rooms.hidden, true);
   assert.equal(nodes["play-again"].hidden, true, "leaving, not redealing, is the room's way out");
+  assert.equal(nodes["room-export"].hidden, false,
+    "the blue export stands under the chat for anyone who misses that the page scrolls");
+  assert.equal(nodes["room-leave"].hidden, true, "it takes the spot Leave held");
+  assert.equal(nodes["room-export"].attributes.href, nodes["export-link"].attributes.href,
+    "both export doors open the same pre-filled import");
   const finishedName = new URL(nodes["export-link"].attributes.href).searchParams.get("name");
   assert.equal(finishedName, "Draft Table 2026-08-09 21:47");
 

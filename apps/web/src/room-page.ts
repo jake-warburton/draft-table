@@ -136,6 +136,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const randomizeControl = el("#lobby-randomize");
   const startControl = el("#lobby-start");
   const leaveControl = el("#room-leave");
+  const sideExportControl = el("#room-export");
   const storySection = el("#room-story");
   const feedList = el("#room-feed");
   const deadlineRegion = el("#room-deadline");
@@ -486,8 +487,15 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       // The name carries the moment the draft finished, from this drafter's own clock.
       const deckName = fabraryDeckName(roomCompletedAt as Date);
       exportList.value = fabraryTextList(entries, deckName);
-      exportLink.setAttribute("href", fabraryImportLink(entries, deckName) ?? FABRARY_IMPORT_URL);
+      const importHref = fabraryImportLink(entries, deckName) ?? FABRARY_IMPORT_URL;
+      exportLink.setAttribute("href", importHref);
+      sideExportControl.setAttribute("href", importHref);
     }
+    // The finished screen swaps the sidebar's way out for the way onward: the blue export
+    // sits under the chat where Leave stood, for anyone who does not spot the page scrolls.
+    // The room lets itself out within the hour regardless.
+    sideExportControl.hidden = !complete || pool === null;
+    leaveControl.hidden = complete && pool !== null;
   };
 
   /** New rounds are announced once each; the counter only ever climbs. */
@@ -714,6 +722,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     deadlineTotalMs = 0;
     lobbySeating = "";
     clearUnusableMarks();
+    // The sidebar's swap belongs to a finished room; the door gets its ordinary controls back.
+    sideExportControl.hidden = true;
+    leaveControl.hidden = false;
     packSection.hidden = false;
     poolSection.hidden = false;
     // The solo table gets its heading and visible status line back.

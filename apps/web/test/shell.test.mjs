@@ -28,8 +28,8 @@ test("the multiplayer shell removes page chrome above and below the cards", () =
     "masthead, visible story heading, timer label, and footer stay out of the card surface");
   assert.match(html, /<p id="room-status"[^>]*hidden>/,
     "connection status starts hidden in the sidebar rather than taking space above the cards");
-  assert.match(html, /<p id="room-controls"[^>]*hidden><button id="room-leave"/,
-    "the room exit lives in the sidebar");
+  assert.match(html, /<p id="room-controls"[^>]*hidden><a id="room-export"[^>]*hidden>Export to Fabrary<\/a><button id="room-leave"/,
+    "the room exit lives in the sidebar, with the finished screen's blue export beside it");
 });
 
 test("the shell blocks every origin except the one official image host", () => {
@@ -60,7 +60,7 @@ test("the shell keeps labelled regions and one live status region", () => {
   assert.match(html, /aria-labelledby="pool-title"/);
   for (const id of ["pack", "status", "pool", "pool-grouping", "pool-count", "round", "pick", "restart", "drafting-heading", "review-heading", "review-pack", "continue", "export", "export-link", "export-list", "export-copy", "export-status",
     "rooms", "room-status", "room-forms", "create-form", "create-name", "create-timers", "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name", "join-password", "join-room",
-    "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "play-again", "card-preview"]) {
+    "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "room-export", "play-again", "card-preview"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.match(html, /<span id="review-heading" hidden>Pack <span id="review-pack">1<\/span> review<\/span>/,
