@@ -754,10 +754,13 @@ export class RoomObject {
     const displaced = seatDestination === null
       ? undefined
       : room.participants.find((entry) => entry.seat === seatDestination && entry.id !== moved.id);
-    const participants = room.participants.map((entry) => {
-      if (entry.id === moved.id) return { ...entry, seat: seatDestination };
-      if (displaced !== undefined && entry.id === displaced.id) return { ...entry, seat: moved.seat };
-      return entry;
+    const removesDisplacedBot = moved.seat === null && displaced?.bot === true;
+    const participants = room.participants.flatMap((entry) => {
+      if (entry.id === moved.id) return [{ ...entry, seat: seatDestination }];
+      if (displaced !== undefined && entry.id === displaced.id) {
+        return removesDisplacedBot ? [] : [{ ...entry, seat: moved.seat }];
+      }
+      return [entry];
     });
 
     const updated: RoomSnapshot = {
@@ -771,7 +774,10 @@ export class RoomObject {
         .slice(-MAX_FEED_EVENTS)
     };
     await this.commit(socket, updated, command, [
-      { type: "seat_layout_changed", payload: this.layout(updated) },
+      {
+        type: removesDisplacedBot ? "participants_changed" : "seat_layout_changed",
+        payload: this.layout(updated)
+      },
       ...(room.config.randomizeSeatsAtStart
         ? [{ type: "config_changed", payload: { config: updated.config } }]
         : []),

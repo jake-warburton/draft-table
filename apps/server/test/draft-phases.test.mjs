@@ -601,6 +601,31 @@ test("a bot can be moved and removed like anyone, but never sent to the rail", a
     refilled.participants.length, "every name at the table stays distinct");
 });
 
+test("a spectator taking a bot seat removes the displaced bot", async () => {
+  const lobby = await openLobby();
+  await lobby.room.webSocketMessage(lobby.host, envelope("fill_bots", {}));
+  await lobby.room.webSocketMessage(lobby.host, envelope("move_participant", {
+    participantId: lobby.guestId, destination: "spectators"
+  }));
+
+  const before = lobby.storage.map.get("room");
+  const bot = before.participants.find((entry) => entry.bot === true);
+  const participantCount = before.participants.length;
+  await lobby.room.webSocketMessage(lobby.host, envelope("move_participant", {
+    participantId: lobby.guestId, destination: bot.seat
+  }));
+
+  const after = lobby.storage.map.get("room");
+  assert.equal(after.participants.find((entry) => entry.id === lobby.guestId).seat, bot.seat);
+  assert.ok(after.participants.every((entry) => entry.id !== bot.id),
+    "the displaced bot leaves the room instead of becoming a spectator");
+  assert.equal(after.participants.length, participantCount - 1);
+  assert.ok(after.participants.every((entry) => entry.bot !== true || entry.seat !== null),
+    "no bot can land on the spectator rail");
+  assert.equal(frames(lobby.host, "participants_changed").at(-1).payload.participants.length,
+    participantCount - 1, "the participant-list broadcast reflects the removed bot");
+});
+
 test("after the human queues, the confirmation closes the pick and the bots queue again", async () => {
   const context = makeRoom();
   const created = await (await initialize(context.room, {})).json();
