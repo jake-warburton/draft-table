@@ -74,6 +74,9 @@ const bucketOf = (grouping: PoolGrouping, identity: OmensSnapshotIdentity | unde
   return identity.cardType;
 };
 
+/** The set-number view spreads across this many side-by-side piles instead of one tall one. */
+export const NUMBER_VIEW_COLUMNS = 5;
+
 export const groupPool = (
   cards: readonly DraftCard[],
   grouping: PoolGrouping,
@@ -87,11 +90,33 @@ export const groupPool = (
     else bucket.push(card);
   }
 
-  return Object.freeze([...bucketsFor(grouping), UNKNOWN]
+  const groups = [...bucketsFor(grouping), UNKNOWN]
     .filter(({ key }) => collected.has(key))
     .map(({ key, label }) => Object.freeze({
       key,
       label,
       cards: Object.freeze([...(collected.get(key) as DraftCard[])].sort(collectorOrder))
-    })));
+    }));
+  if (grouping !== "number" || groups.length === 0) return Object.freeze(groups);
+
+  // The set-number view is one collector-ordered run, which as a single pile would tower down
+  // the page while the width sat empty. It spreads across five piles instead: the order runs
+  // down the first pile and continues at the top of the next, so nothing is dropped,
+  // duplicated, or moved out of collector order.
+  const [run] = groups;
+  const base = Math.floor(run.cards.length / NUMBER_VIEW_COLUMNS);
+  const extra = run.cards.length % NUMBER_VIEW_COLUMNS;
+  const columns: PoolGroup[] = [];
+  let start = 0;
+  for (let column = 0; column < NUMBER_VIEW_COLUMNS && start < run.cards.length; column += 1) {
+    const size = base + (column < extra ? 1 : 0);
+    if (size === 0) break;
+    columns.push(Object.freeze({
+      key: `${run.key}-${column + 1}`,
+      label: "",
+      cards: Object.freeze(run.cards.slice(start, start + size))
+    }));
+    start += size;
+  }
+  return Object.freeze(columns);
 };

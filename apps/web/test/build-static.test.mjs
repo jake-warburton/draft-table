@@ -397,11 +397,16 @@ test("the pool offers every grouping and starts ungrouped in collector order", (
     ["Set number", "Class", "Colour", "Type"]
   );
   assert.deepEqual(pressed(nodes), ["Set number"], "exactly one grouping is active at a time");
-  assert.equal(nodes.pool.children.length, 1, "set number is a single ungrouped run");
-  assert.equal(nodes.pool.children[0].children.filter((child) => child.tag === "h3").length, 0, "no heading");
+  assert.equal(nodes.pool.children.length, 5, "set number spreads the run across five side-by-side piles");
+  assert.deepEqual(
+    nodes.pool.children.map((group) => group.children.filter((child) => child.tag === "ol")[0].children.length),
+    [3, 3, 3, 3, 2], "fourteen cards deal into the piles as evenly as five allow");
+  assert.ok(nodes.pool.children.every((group) => group.children.every((child) => child.tag !== "h3")),
+    "no pile carries a heading");
 
   const numbers = pooledCards(nodes.pool).map((item) => Number(item.textContent.replace(/\D/gu, "")));
-  assert.deepEqual(numbers, [...numbers].sort((left, right) => left - right));
+  assert.deepEqual(numbers, [...numbers].sort((left, right) => left - right),
+    "reading down each pile and on to the next stays collector order");
 });
 
 test("choosing a grouping regroups the same pool rather than changing it", (t) => {
