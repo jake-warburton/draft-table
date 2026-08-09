@@ -28,8 +28,10 @@ test("the multiplayer shell removes page chrome above and below the cards", () =
     "masthead, visible story heading, timer label, and footer stay out of the card surface");
   assert.match(html, /<p id="room-status"[^>]*hidden>/,
     "connection status starts hidden in the sidebar rather than taking space above the cards");
-  assert.match(html, /<p id="room-controls"[^>]*hidden><a id="room-export"[^>]*hidden>Export to Fabrary<\/a><button id="room-leave"/,
-    "the room exit lives in the sidebar, with the finished screen's blue export beside it");
+  assert.match(html, /<p id="room-controls"[^>]*hidden><a id="room-export" class="primary link-button"[^>]*hidden>Export to Fabrary<\/a><button id="room-leave"/,
+    "the room exit lives in the sidebar, with the finished screen's primary export beside it");
+  assert.match(read("styles.css"), /--accent:\s*#4ea1ff/,
+    "the shared primary treatment keeps the requested blue accent");
 });
 
 test("the shell blocks every origin except the one official image host", () => {

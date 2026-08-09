@@ -894,6 +894,10 @@ test("a completed room keeps its finish name across results renders", async (t) 
   assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
     "regrouping the same room result does not rename it");
   assert.ok(nodes["export-list"].value.includes(`Name: ${finishedName}`));
+
+  serve(socket, "room_closed", { reason: "expired" }, { stateVersion: 3 });
+  assert.equal(nodes["room-export"].hidden, true, "ending the room puts its export away");
+  assert.equal(nodes["room-leave"].hidden, false, "ending the room restores the ordinary Leave control");
 });
 
 test("a live room offers its invite link - the page's own address with the password aboard", async (t) => {
