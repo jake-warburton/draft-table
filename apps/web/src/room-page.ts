@@ -205,8 +205,14 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   /** Which participant is mid-drag; the closure, not the drag payload, is the real carrier. */
   let dragging: string | null = null;
 
-  /** One seat move, exactly as the room expects it; the server owns the swap semantics. */
+  /**
+   * One seat move, exactly as the room expects it; the server owns the swap semantics. A move
+   * to where the person already stands is dropped here, so a fumbled drag never makes the room
+   * announce a rearrangement that did not happen.
+   */
   const sendMove = (participantId: string, destination: number | "spectators"): void => {
+    const current = state?.participants.find(({ id }) => id === participantId)?.seat ?? null;
+    if (destination === "spectators" ? current === null : current === destination) return;
     client?.send("move_participant", { participantId, destination });
   };
 
@@ -216,15 +222,20 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       : `${occupant.name}${occupant.host ? " (host)" : ""}${occupant.connected ? "" : " — away"}`;
 
   /**
-   * The no-mouse path to the same moves: a picker beside each name, host only. A person can
-   * step to the spectator rail or be removed from the room; a bot holds a seat or is removed.
+   * The no-mouse path to the same moves: a picker beside each name. The host gets one on every
+   * row and every destination; a player gets one on their own row only, offering only what the
+   * ladder allows — an empty seat, a bot's seat, or the spectator rail, never another human's
+   * place. A person can step to the rail or be removed from the room; a bot holds a seat or is
+   * removed.
    */
-  const seatPicker = (occupant: PublicParticipant): HTMLElement => {
+  const seatPicker = (occupant: PublicParticipant, hosting: boolean,
+    openToSelf: (position: number) => boolean): HTMLElement => {
     const picker = document.createElement("select") as HTMLSelectElement;
     picker.className = "seat-move";
     picker.setAttribute("data-picker-for", occupant.id);
     picker.setAttribute("aria-label", `Move ${occupant.name}`);
     for (let position = 0; position < LOBBY_SEAT_COUNT; position += 1) {
+      if (!hosting && !openToSelf(position) && occupant.seat !== position) continue;
       const option = document.createElement("option");
       option.setAttribute("value", String(position));
       option.textContent = `Seat ${position + 1}`;
@@ -236,8 +247,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       spectate.textContent = "Spectators";
       picker.append(spectate);
     }
-    // The permanent host cannot be removed, so their own picker never offers it.
-    if (!occupant.host) {
+    // The permanent host cannot be removed, so their own picker never offers it; a player's own
+    // picker never offers it either, because leaving the room is the Leave button's job.
+    if (hosting && !occupant.host) {
       const remove = document.createElement("option");
       remove.setAttribute("value", "remove");
       remove.textContent = occupant.bot === true ? "Remove bot" : "Remove from room";
@@ -296,23 +308,29 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     // picker takes the focus back rather than dropping the keyboard on the page body.
     const focusedOn = document.activeElement?.getAttribute("data-picker-for") ?? null;
     const refocus: { picker: HTMLElement | null } = { picker: null };
+    const seated = new Map(state.participants.filter((entry) => entry.seat !== null)
+      .map((entry) => [entry.seat as number, entry]));
+    // The ladder's floor plan for a player: a seat is open to them when nobody human holds it.
+    const openToSelf = (position: number): boolean => {
+      const holder = seated.get(position);
+      return holder === undefined || holder.bot === true;
+    };
     const row = (occupant: PublicParticipant): HTMLElement => {
       const item = document.createElement("li");
       const name = document.createElement("span");
       name.className = "seat-name";
       name.textContent = participantLabel(occupant);
       item.append(name);
-      if (hosting) {
+      // The host handles every row; a player handles exactly one — their own.
+      if (hosting || occupant.id === state?.selfId) {
         draggableRow(item, occupant);
-        const picker = seatPicker(occupant);
+        const picker = seatPicker(occupant, hosting, openToSelf);
         if (occupant.id === focusedOn) refocus.picker = picker;
         item.append(picker);
       }
       return item;
     };
 
-    const seated = new Map(state.participants.filter((entry) => entry.seat !== null)
-      .map((entry) => [entry.seat as number, entry]));
     seatList.replaceChildren(...Array.from({ length: LOBBY_SEAT_COUNT }, (unused, position) => {
       const occupant = seated.get(position);
       let item: HTMLElement;
@@ -322,12 +340,12 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       } else {
         item = row(occupant);
       }
-      if (hosting) dropTarget(item, position);
+      if (hosting || openToSelf(position)) dropTarget(item, position);
       return item;
     }));
     spectatorList.replaceChildren(...state.participants.filter((entry) => entry.seat === null)
       .map((entry) => row(entry)));
-    if (hosting) dropTarget(spectatorList, "spectators");
+    dropTarget(spectatorList, "spectators");
     refocus.picker?.focus();
   };
 

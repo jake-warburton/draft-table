@@ -823,7 +823,7 @@ test("a guest can be sent to the spectator row and seats stay honest", async () 
   assert.equal(lobby.storage.map.get("room").participants[1].seat, null);
 });
 
-test("seat moves belong to the host and only to real destinations", async () => {
+test("moving someone else belongs to the host, and only to real destinations", async () => {
   const lobby = await openLobby();
   await lobby.room.webSocketMessage(lobby.guest, command("move_participant", {
     participantId: lobby.hostId, destination: "spectators"
@@ -841,6 +841,30 @@ test("seat moves belong to the host and only to real destinations", async () => 
     participantId: "nobody-here", destination: 3
   }));
   assert.equal(lastError(lobby.host).payload.code, "invalid_target");
+});
+
+test("the ladder lets a player move themself into open space, never onto a person", async () => {
+  const lobby = await openLobby();
+  await lobby.room.webSocketMessage(lobby.guest, command("move_participant", {
+    participantId: lobby.guestId, destination: 5
+  }));
+  assert.equal(lobby.storage.map.get("room").participants[1].seat, 5, "an empty seat is open to anyone");
+
+  await lobby.room.webSocketMessage(lobby.guest, command("move_participant", {
+    participantId: lobby.guestId, destination: 0
+  }));
+  assert.equal(lastError(lobby.guest).payload.code, "forbidden", "the host's seat is not");
+  assert.equal(lobby.storage.map.get("room").participants[1].seat, 5, "the refused move changed nothing");
+
+  await lobby.room.webSocketMessage(lobby.guest, command("move_participant", {
+    participantId: lobby.guestId, destination: "spectators"
+  }));
+  assert.equal(lobby.storage.map.get("room").participants[1].seat, null, "stepping to the rail is theirs to do");
+
+  await lobby.room.webSocketMessage(lobby.guest, command("move_participant", {
+    participantId: lobby.guestId, destination: 2
+  }));
+  assert.equal(lobby.storage.map.get("room").participants[1].seat, 2, "and so is coming back to an open seat");
 });
 
 test("randomize now genuinely shuffles the seated among their own positions", async () => {

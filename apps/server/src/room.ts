@@ -721,13 +721,15 @@ export class RoomObject {
   private async moveParticipant(
     socket: RoomSocketSlice, room: RoomSnapshot, self: Participant, command: ClientCommand
   ): Promise<void> {
-    if (!self.host) {
-      this.sendError(socket, room.stateVersion, "forbidden", command.commandId);
-      return;
-    }
     const { participantId, destination } = command.payload;
     if (Object.keys(command.payload).length !== 2 || typeof participantId !== "string") {
       this.sendError(socket, room.stateVersion, "malformed_message", command.commandId);
+      return;
+    }
+    // The ladder: the host moves anyone; a player moves only themself. Where a player may go
+    // is checked below, once the destination's occupant is known.
+    if (!self.host && participantId !== self.id) {
+      this.sendError(socket, room.stateVersion, "forbidden", command.commandId);
       return;
     }
     const seatDestination = destination === "spectators"
@@ -754,6 +756,12 @@ export class RoomObject {
     const displaced = seatDestination === null
       ? undefined
       : room.participants.find((entry) => entry.seat === seatDestination && entry.id !== moved.id);
+    // A player may take an empty seat, a bot's seat, or the rail — never another human's seat.
+    // Displacing a person is the host's authority alone.
+    if (!self.host && displaced !== undefined && displaced.bot !== true) {
+      this.sendError(socket, room.stateVersion, "forbidden", command.commandId);
+      return;
+    }
     const removesDisplacedBot = moved.seat === null && displaced?.bot === true;
     const participants = room.participants.flatMap((entry) => {
       if (entry.id === moved.id) return [{ ...entry, seat: seatDestination }];
@@ -769,7 +777,7 @@ export class RoomObject {
       // The first manual move or swap visibly cancels the pending start-time shuffle.
       config: { ...room.config, randomizeSeatsAtStart: false },
       participants,
-      // The story names the actor — the host who made the move — not the person moved.
+      // The story names the actor — whoever made the move — not the person moved.
       feed: [...room.feed, { at: this.tools.now(), type: "seats" as const, name: self.name }]
         .slice(-MAX_FEED_EVENTS)
     };

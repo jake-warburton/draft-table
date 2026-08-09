@@ -896,14 +896,45 @@ test("a drag that ends nowhere moves nobody", async (t) => {
   assert.deepEqual(sentMoves(socket), [], "the finished drag left nothing to drop");
 });
 
-test("a guest's lobby offers no drags, no pickers, and no hint", async (t) => {
-  const { nodes } = await lobbyOfThree(t, { selfId: "p2", selfHost: false });
+test("a guest's lobby offers exactly their own move: their row, the open seats, the rail", async (t) => {
+  const { nodes, socket } = await lobbyOfThree(t, { selfId: "p2", selfHost: false });
   const seats = nodes["lobby-seats"].children;
 
-  assert.equal(seats[0].attributes.draggable, undefined);
-  assert.equal(seats[0].ondrop, undefined, "seats catch nothing for a guest");
-  assert.ok(seats.every((seat) => seat.children.every((child) => child.tag !== "select")));
-  assert.equal(nodes["lobby-seats"].children[1].children[0].textContent, "Second Mate");
+  assert.equal(seats[0].attributes.draggable, undefined, "another person's row does not lift");
+  assert.equal(seats[0].ondrop, undefined, "another person's seat catches nothing");
+  assert.ok(seats[0].children.every((child) => child.tag !== "select"), "and carries no picker");
+
+  const own = seats[1];
+  assert.equal(own.attributes.draggable, "true", "your own row lifts");
+  const picker = own.children.find((child) => child.tag === "select");
+  assert.deepEqual(picker.children.map((option) => option.attributes.value),
+    ["1", "2", "3", "4", "5", "6", "7", "spectators"],
+    "the picker offers your seat, the open seats, and the rail — never a person's seat, never remove");
+
+  own.ondragstart({ dataTransfer: { setData: () => {} } });
+  seats[3].ondrop({ preventDefault: () => {} });
+  assert.deepEqual(sentMoves(socket).map((frame) => frame.payload),
+    [{ participantId: "p2", destination: 3 }]);
+});
+
+test("a guest can claim a bot's seat, and the ladder shows it as open", async (t) => {
+  const { nodes, socket, serve } = await lobbyOfThree(t, { selfId: "p2", selfHost: false });
+  serve(socket, "participants_changed", { participants: [
+    { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 },
+    { id: "p2", name: "Second Mate", host: false, connected: true, seat: 1 },
+    { id: "p3", name: "Onlooker", host: false, connected: true, seat: null },
+    { id: "b1", name: "Bot 1", host: false, connected: false, seat: 2, bot: true }
+  ] }, { stateVersion: 2 });
+
+  const seats = nodes["lobby-seats"].children;
+  assert.notEqual(seats[2].ondrop, undefined, "a bot's seat catches a drop like an empty one");
+  const picker = seats[1].children.find((child) => child.tag === "select");
+  assert.ok(picker.children.some((option) => option.attributes.value === "2"),
+    "the picker offers the bot's seat");
+  picker.value = "2";
+  picker.onchange();
+  assert.deepEqual(sentMoves(socket).map((frame) => frame.payload),
+    [{ participantId: "p2", destination: 2 }]);
 });
 
 test("frames that change nothing about the people leave the lobby rows alone", async (t) => {

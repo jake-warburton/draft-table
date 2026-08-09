@@ -646,6 +646,36 @@ test("a spectator taking a bot seat removes the displaced bot", async () => {
     participantCount - 1, "the participant-list broadcast reflects the removed bot");
 });
 
+test("the ladder lets a player claim a bot's seat by themself", async () => {
+  const lobby = await openLobby();
+  await lobby.room.webSocketMessage(lobby.host, envelope("fill_bots", {}));
+
+  const before = lobby.storage.map.get("room");
+  const guestSeat = before.participants.find((entry) => entry.id === lobby.guestId).seat;
+  const bot = before.participants.find((entry) => entry.bot === true);
+  await lobby.room.webSocketMessage(lobby.guest, envelope("move_participant", {
+    participantId: lobby.guestId, destination: bot.seat
+  }));
+  const swapped = lobby.storage.map.get("room");
+  assert.equal(swapped.participants.find((entry) => entry.id === lobby.guestId).seat, bot.seat,
+    "a seated player claims the bot's chair on their own say-so");
+  assert.equal(swapped.participants.find((entry) => entry.id === bot.id).seat, guestSeat,
+    "the placeholder keeps the pod whole by taking the vacated chair");
+
+  // From the rail the same claim removes the bot, because nothing may land on the rail in its place.
+  await lobby.room.webSocketMessage(lobby.guest, envelope("move_participant", {
+    participantId: lobby.guestId, destination: "spectators"
+  }));
+  const target = lobby.storage.map.get("room").participants.find((entry) => entry.bot === true);
+  await lobby.room.webSocketMessage(lobby.guest, envelope("move_participant", {
+    participantId: lobby.guestId, destination: target.seat
+  }));
+  const after = lobby.storage.map.get("room");
+  assert.equal(after.participants.find((entry) => entry.id === lobby.guestId).seat, target.seat);
+  assert.ok(after.participants.every((entry) => entry.id !== target.id),
+    "the bot a returning spectator displaces leaves the room");
+});
+
 test("after the human queues, the confirmation closes the pick and the bots queue again", async () => {
   const context = makeRoom();
   const created = await (await initialize(context.room, {})).json();
