@@ -252,7 +252,7 @@ Reading a code follows Crockford's own rules, because people retype these from a
 
 A code is an unlisted address, not authorization, and a refusal never echoes the rejected text back into a message, log, or stack trace.
 
-A live room turns its code into an invite link: the page's own address with `?join=<code>` attached, shown in the lobby with a copy control. Opening the link lands on the door with the join form already filled — the code read the same forgiving way as typed codes, a link that does not hold a real code changing nothing and echoing nowhere. The password, if any, travels separately; it never enters the link.
+A live room turns its code into an invite link: the page's own address with `?join=<code>` and its generated password in a `#key=<password>` fragment, shown in the lobby with a copy control. Opening the link lands on the door with both fields already filled — codes and code-shaped passwords use the same forgiving Crockford reading rules, while a non-code-shaped password passes through unchanged. The fragment never enters an HTTP request. After the room accepts a password, the browser stores it under that room's canonical code so a reload can restore the lobby display and reconnect.
 
 ## Room routes
 

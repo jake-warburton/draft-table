@@ -12,7 +12,7 @@ This document is the product contract, not an inventory of implemented behavior.
 
 A successful MVP lets a host:
 
-1. Create an unlisted Omens of the Third Age room, optionally password-protected.
+1. Create an unlisted Omens of the Third Age room with a browser-generated invitation password.
 2. Arrange 1–8 human drafters and up to 16 total participants.
 3. Run three Omens boosters per drafting seat using the official visible slot shape, the approved community recipe, official left/right/left passing and called-draft timing by default, provisional picks, pauses, and inter-pack reviews.
 4. Allow spectators to join during the draft, switch player point of view, and inspect the chosen player's current pack and complete pool.
@@ -35,7 +35,7 @@ The permanent creator/host controls:
 | Room identity | The auto-assigned eight-character room code of letters and digits; rooms have no chosen names. |
 | Fill empty seats with bots | A host action that immediately fills empty lobby positions, up to the participant cap, with named bot participants. The legacy `bots` configuration field remains accepted for compatibility but has no effect. |
 | Set | Selector may be visible, but Omens of the Third Age is the only enabled MVP value. |
-| Password | The shipped browser generates one eight-symbol Crockford-Base32 password from browser entropy for every room and sends it through the server's optional schema field. It stays in page memory, appears in the lobby, and is carried by the copied invite URL's fragment, never its query/path. |
+| Password | The shipped browser generates one eight-symbol Crockford-Base32 password from browser entropy for every room and sends it through the server's optional schema field. It appears in the lobby, is persisted per room in local storage for reloads, and is carried by the copied invite URL's fragment, never its query/path. |
 | Timers | On by default, using the official judge schedule [FAB-2]. |
 | Pool visibility | When hidden, drafters see prior picks only in the one-minute reviews; spectators always see their selected POV's pool. |
 | Spectators | Host may disallow them. The host still occupies one of the 16 participant identities. |
@@ -50,7 +50,7 @@ Room limit is 16 simultaneous participant identities, of which at most eight are
 - A new browser is a new identity. During a draft it joins as a spectator, if allowed, and only the host can place it into a vacated draft seat.
 - The room creator remains host permanently. There is no transfer, election, or recovery key.
 - If the host disconnects, the draft process remains server-owned and host controls are unavailable until that identity reconnects.
-- The copied invite link encodes the generated password in a URL fragment. The client reads it locally and authenticates over TLS; fragments are not sent in HTTP requests. The password is not persisted in local storage, so a returning drafter supplies it again from the invite or by typing it. Threat limits are in [the security and privacy boundaries](security-and-privacy.md#passwords-and-invitation-links).
+- The copied invite link encodes the generated password in a URL fragment. The client reads it locally and authenticates over TLS; fragments are not sent in HTTP requests. After the gate accepts it, the password is persisted under that room's code in local storage so a reload restores the lobby display and authentication. Threat limits are in [the security and privacy boundaries](security-and-privacy.md#passwords-and-invitation-links).
 
 ## Seating contract
 

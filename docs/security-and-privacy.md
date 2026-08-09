@@ -40,7 +40,7 @@ A fragment reduces accidental HTTP/referrer disclosure but is still visible to:
 - browser extensions and any same-page script;
 - malicious code introduced by XSS/dependencies.
 
-Draft Table should ship no third-party analytics/ad scripts, use strict CSP, and retain password plaintext only in page memory. The copied invite includes the password fragment; without that invite, a reload requires re-entry rather than persisting plaintext merely for convenience.
+Draft Table should ship no third-party analytics/ad scripts and use strict CSP. The copied invite includes the password fragment, and the accepted password is also plaintext in per-room local storage so a reload can restore it; browser-profile access therefore grants the same room access as the invite.
 
 ## Room codes and abuse
 
@@ -96,6 +96,7 @@ Fabrary is contacted only after an explicit completion action. Query parameters 
 | Display names | Room UX | Room SQLite snapshot + client | Until room deletion |
 | Identity verifier | Reconnect/host/seat auth | Room snapshot | Until room deletion |
 | Browser credential | Reconnect bearer | First-party browser only | User clears site data or room expiry cleanup hint |
+| Accepted room password | Reload/reconnect and lobby invite display | First-party local storage, keyed by canonical room code | User clears site data |
 | Password verifier/salt | Optional access | Room snapshot | Until room deletion |
 | Pools/packs/queues/RNG state | Authoritative draft | Room snapshot | Until room deletion |
 | Status feed | Material room events | Bounded room snapshot | Until room deletion |

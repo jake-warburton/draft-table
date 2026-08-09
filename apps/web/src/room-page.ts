@@ -100,6 +100,7 @@ const feedLine = (entry: FeedEntry): string => {
 };
 
 const LOBBY_SEAT_COUNT = 8;
+const roomPasswordKey = (code: string): string => `draft-table:password:${code}`;
 
 export interface RoomPageRegions {
   element(selector: string): HTMLElement;
@@ -590,6 +591,11 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       case "hello_ack": {
         const selfInfo = payload.self as { id?: string } | undefined;
         if (typeof selfInfo?.id === "string") state.selfId = selfInfo.id;
+        // The gate has accepted this room password. Keep it under this room's canonical code so
+        // a reload can put the password back on the lobby wall and reconnect without asking.
+        if (activeRoomPassword !== null) {
+          localStorage.setItem(roomPasswordKey(state.code), activeRoomPassword);
+        }
         return;
       }
       case "snapshot": {
@@ -758,6 +764,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   const enterRoom = (code: string, hello: { name?: string; password?: string; hostClaim?: string }): void => {
     clearUnusableMarks();
+    const rememberedPassword = localStorage.getItem(roomPasswordKey(code));
+    const password = hello.password ?? rememberedPassword ?? null;
+    const roomHello = password === null ? hello : { ...hello, password };
     deadlineTotalMs = 0;
     lobbySeating = "";
     state = {
@@ -779,12 +788,12 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     };
     announcedPack = 0;
     roomControls.hidden = false;
-    // Whoever supplied the password keeps it in this page's memory for the lobby line and invite.
-    activeRoomPassword = hello.password ?? null;
+    // Whoever supplied or previously accepted the password keeps it on the lobby line and invite.
+    activeRoomPassword = password;
     passwordLabel.textContent = activeRoomPassword === null ? "" : `Password: ${activeRoomPassword}`;
     passwordLabel.hidden = activeRoomPassword === null;
     renderShare(code, activeRoomPassword);
-    client = new RoomClient(code, hello, {
+    client = new RoomClient(code, roomHello, {
       openSocket: (roomCode) =>
         new WebSocket(socketUrl(location.protocol, location.host, roomCode)) as unknown as DriverSocket,
       now: () => Date.now(),
@@ -880,7 +889,10 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     (el("#join-code") as HTMLInputElement).value = invited;
     const invitedKey = readTypedCode(
       new URLSearchParams((globalThis.location?.hash ?? "").replace(/^#/u, "")).get("key") ?? "");
-    if (invitedKey !== null) (el("#join-password") as HTMLInputElement).value = invitedKey;
+    const rememberedKey = localStorage.getItem(roomPasswordKey(invited));
+    if (invitedKey !== null || rememberedKey !== null) {
+      (el("#join-password") as HTMLInputElement).value = invitedKey ?? rememberedKey ?? "";
+    }
     roomStatus.textContent = `You are invited to room ${invited}.`;
     (el("#join-name") as HTMLInputElement).focus();
   }

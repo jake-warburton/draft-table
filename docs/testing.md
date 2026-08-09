@@ -75,7 +75,7 @@ Additional future test layers (tool choice finalized when each layer is introduc
 - Complete-pack tests cover all 14 source-order positions, finite caller batches/retries/accounting, immutable continuations/history, and the accepted normal-plus-Rainbow-Foil overlap witness; PR 66 captain acceptance is the private evidence authority.
 - Card-presentation tests cover capability ownership, source attribution, unresolved `null` fields, and public-evidence command boundaries without runtime fetches.
 - Draft-runtime tests cover provisional barriers, same-card idempotency, vacancy/disconnect ordering, sole-card passing and fourteenth-pick commits, unbiased timeout fallback with zero entropy on invalid fallback input, L/R/L passing, deterministic bots, serialization, and package isolation.
-- Web-shell tests cover the readable fixture walkthrough, native buttons, live status/focus, reduced motion, phone layout, deterministic inline build, and cleanup. The shell is not real-card playability.
+- Web-shell tests cover real-card solo and room play, native buttons, live status/focus, room-password restore, reduced motion, responsive layout, deterministic inline build, and cleanup. Sound contracts use a fake audio context to verify gesture-time unlock, synthesized cue envelopes, audio-clock countdown scheduling/cancellation, the higher final tick, and silent fallback without any timer or network dependency.
 
 ## Durable Object / Worker integration matrix
 
@@ -116,7 +116,7 @@ Each scenario uses isolated browser contexts/local storage; network frames are c
 | Pause | timer/progress freezes across clients, queue replacement works, stale alarm no visible advance, resume synchronized. |
 | Disconnect/reconnect | same context reclaims; new context spectator; deadlines/random fallback continue; host controls disappear/return. |
 | Seat vacancy/replacement | explicit voluntary non-host drafter leave and host removal each atomically clear the queued choice before either fallback or spectator fill; fill inherits the correct pack/pool but no queue; old identity cannot pick. |
-| Password fragment | no fragment/password in HTTP request, WS URL, Referer, logs, Fabrary link; wrong password sees no room state; address scrubbed. |
+| Password fragment | no fragment/password in HTTP request, WS URL, Referer, logs, or Fabrary link; accepted password persists only under its canonical room code; reload restores it; wrong password is not stored and sees no room state. |
 | Keyboard | Tab reaches every card/control; Enter queues/replaces; no pointer; seat Move/swap alternative; visible focus. |
 | Screen reader semantics | accessibility tree names cards/treatments/timer/role/status; live announcements bounded; no colour-only state. |
 | Reduced motion/contrast | emulated reduced motion disables transitions; grayscale/high-contrast cues remain; timer/RF/queue recognizable. |

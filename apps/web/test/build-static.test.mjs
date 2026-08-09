@@ -72,6 +72,7 @@ const openBuiltClient = (t, options = {}) => {
   const nodes = Object.fromEntries(ids.map((id) => [id, new Element("div")]));
   const previousDocument = globalThis.document;
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const clipboard = { written: [], reject: false };
   globalThis.document = {
     querySelector: (selector) => nodes[selector.slice(1)] ?? null,
@@ -87,11 +88,24 @@ const openBuiltClient = (t, options = {}) => {
       }
     }
   });
+  if (options.storage !== undefined) {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key) => options.storage.get(key) ?? null,
+        setItem: (key, value) => { options.storage.set(key, value); }
+      }
+    });
+  }
   t.after(() => {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
     if (previousNavigator === undefined) delete globalThis.navigator;
     else Object.defineProperty(globalThis, "navigator", previousNavigator);
+    if (options.storage !== undefined) {
+      if (previousLocalStorage === undefined) delete globalThis.localStorage;
+      else Object.defineProperty(globalThis, "localStorage", previousLocalStorage);
+    }
     cleanDist();
   });
   nodes.clipboard = clipboard;
@@ -475,12 +489,12 @@ test("the build refuses a module specifier it cannot resolve inside the workspac
 
 /** A scripted room server: a fake fetch for creation and a fake socket the test speaks through. */
 const openRoomWorld = (t, options = {}) => {
-  const nodes = openBuiltClient(t, options);
-  const world = { fetches: [], sockets: [], storage: new Map() };
+  const storage = options.storage ?? new Map();
+  const nodes = openBuiltClient(t, { ...options, storage });
+  const world = { fetches: [], sockets: [], storage };
   const previous = {
     fetch: globalThis.fetch,
     WebSocket: globalThis.WebSocket,
-    localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,
     setInterval: globalThis.setInterval,
@@ -502,13 +516,6 @@ const openRoomWorld = (t, options = {}) => {
     send(data) { this.sent.push(JSON.parse(data)); }
     close() {}
   };
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: {
-      getItem: (key) => world.storage.get(key) ?? null,
-      setItem: (key, value) => { world.storage.set(key, value); }
-    }
-  });
   globalThis.setTimeout = () => 0;
   globalThis.clearTimeout = () => {};
   globalThis.setInterval = () => 0;
@@ -516,8 +523,6 @@ const openRoomWorld = (t, options = {}) => {
   t.after(() => {
     globalThis.fetch = previous.fetch;
     globalThis.WebSocket = previous.WebSocket;
-    if (previous.localStorage === undefined) delete globalThis.localStorage;
-    else Object.defineProperty(globalThis, "localStorage", previous.localStorage);
     globalThis.setTimeout = previous.setTimeout;
     globalThis.clearTimeout = previous.clearTimeout;
     globalThis.setInterval = previous.setInterval;
@@ -580,8 +585,8 @@ test("creating a room walks the page into a live lobby and stands the solo table
   assert.equal(nodes["lobby-seats"].children[0].children[0].textContent, "Drafter 1 (host)");
   assert.equal(nodes["lobby-start"].hidden, false, "the host sees the start control");
   assert.equal(world.storage.get("draft-table:credential:A1B2C3D4"), "issued", "the issued credential is kept");
-  assert.deepEqual([...world.storage], [["draft-table:credential:A1B2C3D4", "issued"]],
-    "the credential is the only room value kept; the password never enters localStorage");
+  assert.equal(world.storage.get("draft-table:password:A1B2C3D4"), minted,
+    "the accepted password is kept under this room's canonical code for reloads");
 
   serve(socket, "snapshot", {
     phase: "lobby", config: {}, passwordProtected: false,
@@ -593,6 +598,17 @@ test("creating a room walks the page into a live lobby and stands the solo table
   }, { stateVersion: 2 });
   assert.equal(nodes["lobby-start"].hidden, true, "a guest sees no start control");
   assert.equal(nodes["lobby-randomize"].hidden, true, "nor the shuffle");
+
+  nodes["room-leave"].onclick();
+  nodes["join-code"].value = "a1b2-c3d4";
+  nodes["join-password"].value = "";
+  nodes["join-form"].onsubmit({ preventDefault: () => {} });
+  const reloadedSocket = world.sockets.at(-1);
+  reloadedSocket.onopen();
+  assert.equal(reloadedSocket.sent[0].payload.password, minted,
+    "returning to the room restores its accepted password without asking again");
+  assert.equal(nodes["room-password"].textContent, `Password: ${minted}`,
+    "the restored password remains visible on the lobby wall");
 });
 
 test("a started room deals the pack onto the same table and clicking a card queues it", async (t) => {
@@ -802,6 +818,29 @@ test("opening an invite link fills the join form, however the code was spelled",
   assert.equal(nodes.rooms.hidden, false, "the door is the page an invite opens on");
 });
 
+test("a reload restores this room's accepted password into the join and lobby screens", (t) => {
+  const storage = new Map([["draft-table:password:A1B2C3D4", "Q9RST2VW"]]);
+  const { nodes, world, serve } = openRoomWorld(t, {
+    storage, location: { search: "?join=a1b2-c3d4", hash: "" }
+  });
+
+  assert.equal(nodes["join-password"].value, "Q9RST2VW", "the reloaded door restores this room's key");
+  nodes["join-form"].onsubmit({ preventDefault: () => {} });
+  const socket = world.sockets[0];
+  socket.onopen();
+  assert.equal(socket.sent[0].payload.password, "Q9RST2VW", "the restored key authenticates the reload");
+  serve(socket, "hello_ack", {
+    self: { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }
+  }, { commandId: socket.sent[0].commandId });
+  serve(socket, "snapshot", {
+    phase: "lobby", config: {}, passwordProtected: true,
+    participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
+    feed: [], self: "p1"
+  });
+  assert.equal(nodes["room-password"].textContent, "Password: Q9RST2VW",
+    "the reloaded lobby keeps showing the password");
+});
+
 test("a missing room password refusal returns to the intact door and prompts for it", (t) => {
   const { nodes, world } = openRoomWorld(t);
   nodes["join-code"].value = "a1b2-c3d4";
@@ -817,7 +856,26 @@ test("a missing room password refusal returns to the intact door and prompts for
   assert.equal(nodes["join-name"].value, "Returning drafter", "the join form remains intact");
   assert.equal(nodes["join-password"].focused, true, "the password field receives focus");
   assert.equal(nodes["room-status"].textContent, "Password required — enter the room password to join.");
-  assert.deepEqual([...world.storage], [], "no password is read from or written to localStorage");
+  assert.deepEqual([...world.storage], [], "no password is invented or stored before the gate accepts one");
+});
+
+test("typed code passwords use Crockford spelling while other passwords pass through raw", async (t) => {
+  await t.test("code-shaped", (inner) => {
+    const { nodes, world } = openRoomWorld(inner);
+    nodes["join-code"].value = "A1B2C3D4";
+    nodes["join-password"].value = "o1il-2345";
+    nodes["join-form"].onsubmit({ preventDefault: () => {} });
+    world.sockets[0].onopen();
+    assert.equal(world.sockets[0].sent[0].payload.password, "01112345");
+  });
+  await t.test("not code-shaped", (inner) => {
+    const { nodes, world } = openRoomWorld(inner);
+    nodes["join-code"].value = "A1B2C3D4";
+    nodes["join-password"].value = "legacy secret!";
+    nodes["join-form"].onsubmit({ preventDefault: () => {} });
+    world.sockets[0].onopen();
+    assert.equal(world.sockets[0].sent[0].payload.password, "legacy secret!");
+  });
 });
 
 test("a hand-typed rejected password reaches the incorrect-password screen", (t) => {
@@ -832,7 +890,7 @@ test("a hand-typed rejected password reaches the incorrect-password screen", (t)
 
   assert.equal(nodes["room-status"].textContent, "Incorrect password.");
   assert.equal(nodes["join-password"].focused, true);
-  assert.deepEqual([...world.storage], [], "even a supplied password remains in memory only");
+  assert.deepEqual([...world.storage], [], "a rejected password is not remembered");
 });
 
 test("a rejected invite-link password preserves the door and reports an incorrect password", (t) => {

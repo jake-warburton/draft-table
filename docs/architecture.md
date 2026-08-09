@@ -33,7 +33,7 @@ The approved npm-workspaces TypeScript scaffold now establishes these boundaries
 - `packages/contracts`: protocol/domain view contracts and boundary validation.
 - `packages/set-omens`: Omens-specific build-time source verification, strict recipe parsing, aggregate validation, reconciliation, capability-bound 14-position pack construction, and reviewed versioned snapshots. Its build-time importer composes the engine primitives with opaque capabilities into complete finite-batch pack construction. Its normal root is runtime-safe. The explicit build-time `@draft-table/set-omens/schema-validation` subpath exposes source validation, reconciliation, and collation-plan tooling only; complete pack construction and card presentation remain package-internal build-time modules pending a reviewed supported export. The separate runtime-safe `@draft-table/set-omens/snapshot` subpath exposes the reviewed versioned set snapshot: identities, weighted pools, and weighted 14-position layouts, generated from the four pinned sources at build time, committed, and validated at load. It carries no evidence byte and loads no schema-validation dependency. It does carry each identity's exact official Card Vault image URL, pinned by `OMENS_SNAPSHOT_IMAGE_ORIGIN` to Legend Story Studios' own public host; no image byte is copied here and nothing in the package fetches one. Presentation remains source-attributed and build-time-only.
 - `packages/draft`: dependency-free pure immutable/serializable draft transition state machine; adapter authority, timing, and entropy remain outside it.
-- `apps/web`: readable static fixture-only playable shell, pending engine/set-omens integration.
+- `apps/web`: dependency-free browser client for real-card solo play and same-origin multiplayer rooms; it consumes the reviewed set snapshot and composes pure draft/engine transitions only where the browser owns the simulation.
 - `apps/server`: thin Worker router and Durable Object adapter.
 
 The [README](../README.md) owns the current implementation scope. Keep the server plain rather than adding a general web framework. Select a small client rendering approach only after a bundle/accessibility spike; do not let a framework enter engine/contracts.
@@ -46,7 +46,7 @@ The [README](../README.md) owns the current implementation scope. Keep the serve
 - SQLite snapshot storage reconstructs after hibernation/deploy disconnects.
 - One alarm wakes the object for the next pick/review/expiry. Alarms are at-least-once, so the state machine is idempotent [CF-7].
 
-Never use `setInterval` for countdowns. Clients animate from an absolute server deadline; one alarm performs the authoritative transition. Standard timers/outbound sockets prevent hibernation, while an idle object using hibernation APIs can sleep after roughly 10 seconds [CF-6][CF-8].
+Clients derive countdown display updates from an absolute server deadline; interval cadence never determines the remaining time or performs a transition. Audible final-five-second cues are scheduled directly on the browser audio clock when that deadline is learned, not from JavaScript timers. One Durable Object alarm performs the authoritative transition. Standard server-side timers/outbound sockets prevent hibernation, while an idle object using hibernation APIs can sleep after roughly 10 seconds [CF-6][CF-8].
 
 ## Current relevant Free limits
 

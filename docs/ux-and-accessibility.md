@@ -18,7 +18,7 @@ External citation IDs resolve in the [research source register](research.md#sour
 - `Create room` and `Join room` are the primary actions.
 - Creating asks for an optional host display name and the table options; the browser generates every room's password. The room's identity is its auto-assigned code, and `Fill empty seats with bots` is an immediate host action on the seat screen. Omens is the only enabled set.
 - Joining from a share URL shows the generated temporary name in an editable field before submitting.
-- A `#key` fragment password is read locally and prefilled into the join form. It remains only in the page and invite URL, never local storage or an HTTP request.
+- A `#key` fragment password is read locally and prefilled into the join form. Once accepted, it is persisted per room in local storage for reloads; it never enters an HTTP request. Typed eight-symbol passwords use the room code's forgiving Crockford rules (case, hyphens, `O`/`0`, and `I`/`L`); anything not code-shaped passes through unchanged for compatibility.
 - Errors distinguish room not found/expired, `Password required`, `Incorrect password`, participant limit, spectators disabled, and incompatible protocol.
 
 ### 2. Lobby
@@ -52,6 +52,7 @@ Image failure leaves a fixed-aspect placeholder containing the card name. The us
 - Keep the caption visible during picking and review even without pick timers: `Pack R · Pick P · X/Y picked` or `Pack N review`, using middle dots in the picking caption. Show the countdown only while a deadline exists.
 - White-to-red interpolation is supplemental. Add non-colour urgency states (`Half time`, `Final 10 seconds`, `Final 5 seconds`).
 - Avoid announcing every animation frame. Use a polite live region only at meaningful thresholds and pause/resume/deadline.
+- Synthesized WebAudio cues provide a short pop for a newly visible status line, a beep for a newly identified private pack, and one countdown tick at each whole second from five through one, with a higher final tick. Schedule countdown tones against the audio clock when the deadline arrives so background timer throttling cannot delay them. Create and resume the audio context synchronously in the create/join submit gesture; unsupported or refused audio remains silent. Do not fetch audio or add a CSP media origin.
 - `prefers-reduced-motion: reduce` removes sweeping, pulse, card movement, and drag animations; the numeric/progress state still changes.
 - Pause displays a prominent `Paused` heading/icon and frozen time. Card queue changes remain usable. Only the connected host sees pause/resume controls.
 
