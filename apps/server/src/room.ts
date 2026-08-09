@@ -1381,6 +1381,7 @@ export class RoomObject {
 
     // A returning drafter's seat hears they are back; the ring itself never changes.
     let draft = room.draft;
+    let reconnectedDraftSeat = false;
     if (draft !== null && draft.status === "picking" && returning !== undefined) {
       const seat = draft.seats.find((entry) => entry.occupantId === self.id);
       if (seat !== undefined && !seat.connected) {
@@ -1388,32 +1389,43 @@ export class RoomObject {
           draft = reconnectSeat(draft, {
             round: draft.round, pick: draft.pick, seatId: seat.id, occupantId: self.id
           });
+          reconnectedDraftSeat = true;
         } catch {
           // A finished or mid-transition draft has nothing to note.
         }
       }
     }
+    const timing = reconnectedDraftSeat && draft !== null
+      ? this.confirmationAfter(room, draft)
+      : { deadlineAt: room.deadlineAt, deadlineAccelerated: room.deadlineAccelerated };
 
     const event: FeedEvent = {
       at: this.tools.now(),
       type: returning === undefined ? "join" : "reconnect",
       name: self.name
     };
-    const updated: RoomSnapshot = {
+    let updated: RoomSnapshot = {
       ...room,
       stateVersion: room.stateVersion + 1,
       hostClaimSpent: room.hostClaimSpent || claimsHost,
       participants,
       draft,
+      ...timing,
       feed: [...room.feed, event].slice(-MAX_FEED_EVENTS),
       // Someone is here now; the abandonment appointment is off.
       abandonAt: null
     };
     await this.storage.put("room", updated);
     // In the lobby, the standing appointment becomes the liveness sweep. A started room keeps
-    // whatever deadline it already booked; overwriting it here would silence the draft.
+    // whatever deadline it already booked unless reconnect readiness shortens it.
     if (updated.phase === "lobby") {
       await this.storage.setAlarm(this.tools.now() + LOBBY_ABANDONMENT_MS);
+    } else if (timing.deadlineAt !== room.deadlineAt && timing.deadlineAt !== null) {
+      await this.storage.setAlarm(timing.deadlineAt);
+    }
+    if (reconnectedDraftSeat && !room.config.timers && draft !== null
+      && !this.isSoleCardPick(draft) && this.readinessComplete(draft)) {
+      updated = await this.resolveCurrentPick(updated);
     }
 
     // An older socket for the same identity loses to this one, after the state is safe.
@@ -1434,6 +1446,11 @@ export class RoomObject {
       participants: updated.participants.map(publicParticipant)
     }, socket);
     this.announceFeed(room, updated, socket);
+    if (timing.deadlineAt !== room.deadlineAt) {
+      this.broadcast(updated, "deadline_changed", {
+        phase: updated.phase, deadlineAt: updated.deadlineAt, accelerated: true
+      });
+    }
   }
 
   /** A fresh default name that is not already at the table. */
@@ -1605,7 +1622,7 @@ export class RoomObject {
    * not a bot. The deadline alarm calls this at the appointed time; an untimed room calls it
    * the moment its last needed pick queues.
    */
-  private async resolveCurrentPick(room: RoomSnapshot): Promise<void> {
+  private async resolveCurrentPick(room: RoomSnapshot): Promise<RoomSnapshot> {
     const now = this.tools.now();
     const draft = room.draft as DraftState;
     const queued = new Set(draft.provisionalPicks.map((entry) => entry.seatId));
@@ -1630,7 +1647,7 @@ export class RoomObject {
       if (next.status === "picking") next = runPendingBots(next, this.botPolicy());
     } catch {
       // A commit that cannot happen leaves the room exactly as it was.
-      return;
+      return room;
     }
 
     const finished = next.status === "complete";
@@ -1662,6 +1679,7 @@ export class RoomObject {
     this.announcePhase(updated);
     this.announceFeed(room, updated);
     this.sendAllPrivateViews(updated);
+    return updated;
   }
 
   /** The judge schedule for the draft's current visible pack size, or nothing with timers off. */

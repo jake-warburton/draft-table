@@ -552,6 +552,61 @@ test("a drafter reconnecting mid-draft gets the draft back, not a lobby", async 
   assert.equal(seat.connected, true);
 });
 
+test("an untimed reconnect commits when the returning queued drafter is the readiness set", async () => {
+  const lobby = await openLobby({ timers: false });
+  await startDraft(lobby);
+  const credential = frames(lobby.host, "hello_ack")[0].payload.credential;
+  const hostView = privateViews(lobby.host)[0].payload;
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: 1, cardInstanceId: hostView.pack.cards[0].instanceId
+  }));
+
+  lobby.host.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.host);
+  lobby.guest.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.guest);
+  assert.equal(lobby.storage.map.get("room").draft.pick, 1, "nobody connected cannot confirm");
+
+  const { socket: back } = await connect(lobby);
+  await lobby.room.webSocketMessage(back, envelope("hello", { credential }));
+  const advanced = lobby.storage.map.get("room");
+  assert.equal(advanced.draft.pick, 2, "the returning queued drafter commits the waiting pick");
+  assert.equal(advanced.deadlineAt, null, "reconnect does not invent an untimed deadline");
+  assert.equal(frames(back, "snapshot")[0].payload.draft.pick, 2,
+    "the reconnect response already contains the committed pick");
+  assert.equal(privateViews(back).at(-1).payload.pack.cards.length, PACK_SIZE - 1);
+});
+
+test("a timed reconnect accelerates when the returning queued drafter is the readiness set", async () => {
+  const lobby = await openLobby();
+  await startDraft(lobby);
+  const credential = frames(lobby.host, "hello_ack")[0].payload.credential;
+  const hostView = privateViews(lobby.host)[0].payload;
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: 1, cardInstanceId: hostView.pack.cards[0].instanceId
+  }));
+
+  lobby.host.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.host);
+  lobby.guest.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.guest);
+  const originalDeadline = lobby.storage.map.get("room").deadlineAt;
+
+  const { socket: back } = await connect(lobby);
+  await lobby.room.webSocketMessage(back, envelope("hello", { credential }));
+  const accelerated = lobby.storage.map.get("room");
+  assert.ok(accelerated.deadlineAt < originalDeadline);
+  assert.equal(accelerated.deadlineAt, CREATED_AT + CONFIRMATION_SECONDS * 1000,
+    "reconnect applies the same confirmation floor as the last queue");
+  assert.equal(accelerated.deadlineAccelerated, true);
+  assert.equal(lobby.storage.alarms.at(-1), accelerated.deadlineAt);
+  const changed = frames(back, "deadline_changed");
+  assert.equal(changed.length, 1, "the shortened clock is announced once");
+  assert.deepEqual(changed[0].payload, {
+    phase: "picking", deadlineAt: accelerated.deadlineAt, accelerated: true
+  });
+});
+
 test("a stranger mid-draft is a spectator, or nothing where spectators are off", async () => {
   const open = await openLobby();
   await startDraft(open);
