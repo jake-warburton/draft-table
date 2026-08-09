@@ -71,7 +71,7 @@ test("a card outside the pack at this seat is refused", () => {
   assert.throws(() => chooseCard(table.state, "not-a-real-instance", table.random), /DraftRuleError/);
 });
 
-test("thirteen choices finish round one with fourteen cards and reverse the pass direction", () => {
+test("fourteen choices finish round one with fourteen cards and reverse the pass direction", () => {
   const table = openTable();
   const view = viewTable(takeFirst(table, PICKS_PER_ROUND));
   assert.equal(view.round, 2);
@@ -81,7 +81,7 @@ test("thirteen choices finish round one with fourteen cards and reverse the pass
   assert.equal(view.cards.length, PACK_SIZE);
 });
 
-test("thirty-nine choices complete a three-round draft of forty-two cards", () => {
+test("forty-two choices complete a three-round draft of forty-two cards", () => {
   const table = openTable();
   const state = takeFirst(table, PICKS_PER_ROUND * 3);
   const view = viewTable(state);

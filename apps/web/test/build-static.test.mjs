@@ -963,6 +963,85 @@ test("a genuine change mid-pick hands focus back to the same participant's fresh
   assert.equal(newPicker.focused, true, "and the keyboard did not fall on the page body");
 });
 
+test("the room's sounds: the door unlocks them, a fresh pack beeps, the last seconds tick", async (t) => {
+  const { nodes, world, serve } = openRoomWorld(t);
+  const audio = { instances: [] };
+  const previousAudio = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
+  globalThis.AudioContext = class {
+    constructor() {
+      this.currentTime = 0;
+      this.state = "suspended";
+      this.resumes = 0;
+      this.oscillators = [];
+      this.destination = {};
+      audio.instances.push(this);
+    }
+    resume() { this.resumes += 1; this.state = "running"; }
+    createOscillator() {
+      const context = this;
+      return {
+        type: "sine",
+        frequency: { setValueAtTime: () => {}, linearRampToValueAtTime: () => {} },
+        connect: () => {},
+        start(at) { this.startedAt = at ?? context.currentTime; context.oscillators.push(this); },
+        stop: () => {}
+      };
+    }
+    createGain() {
+      return { gain: { setValueAtTime: () => {}, linearRampToValueAtTime: () => {} }, connect: () => {} };
+    }
+  };
+  t.after(() => {
+    if (previousAudio === undefined) delete globalThis.AudioContext;
+    else Object.defineProperty(globalThis, "AudioContext", previousAudio);
+  });
+
+  nodes["create-form"].onsubmit({ preventDefault: () => {} });
+  await flush();
+  const [context] = audio.instances;
+  assert.ok(context !== undefined, "the door click opens the audio context inside the gesture");
+  assert.equal(context.resumes, 1, "and resumes it before any await can lose the activation");
+
+  const socket = world.sockets[0];
+  socket.onopen();
+  const [hello] = socket.sent;
+  serve(socket, "hello_ack", { self: { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 } }, { commandId: hello.commandId });
+  serve(socket, "snapshot", {
+    phase: "lobby", config: {}, passwordProtected: false,
+    participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
+    feed: [], self: "p1"
+  });
+  assert.equal(context.oscillators.length, 0, "a quiet lobby has nothing to say");
+
+  serve(socket, "feed_appended", { event: { at: 1, type: "join", name: "Second" } }, { stateVersion: 2 });
+  assert.equal(context.oscillators.length, 1, "a story line pops");
+
+  serve(socket, "phase_changed", {
+    phase: "picking", status: "picking", round: 1, pick: 1, passDirection: "left", packSize: 3,
+    seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
+  }, { stateVersion: 3 });
+  serve(socket, "private_pack_pool", {
+    seatId: "seat-1",
+    pack: { id: "r1s1", cards: [{ instanceId: "a", cardId: "A" }] },
+    pool: null, queued: null
+  }, { stateVersion: 3 });
+  assert.equal(context.oscillators.length, 2, "a fresh pack in hand beeps");
+
+  serve(socket, "private_pack_pool", {
+    seatId: "seat-1",
+    pack: { id: "r1s1", cards: [{ instanceId: "a", cardId: "A" }] },
+    pool: null, queued: null
+  }, { stateVersion: 4 });
+  assert.equal(context.oscillators.length, 2, "the same pack served again stays quiet");
+
+  serve(socket, "deadline_changed", { phase: "picking", deadlineAt: 4_200 }, { stateVersion: 5 });
+  const ticks = context.oscillators.length - 2;
+  assert.ok(ticks >= 2 && ticks <= 3,
+    `the closing seconds are scheduled ahead on the audio clock (got ${ticks})`);
+  assert.ok(context.oscillators.slice(2).every((tick) => tick.startedAt > context.currentTime),
+    "every tick waits for its own second; none plays immediately");
+});
+
 test("the room tells its story: history on arrival, new lines as they happen", async (t) => {
   const { nodes, serve, socket } = await lobbyOfThree(t);
 

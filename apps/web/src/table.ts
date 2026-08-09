@@ -23,10 +23,10 @@ export const HUMAN_SEAT_ID = "seat-1";
 export const DEFAULT_SEAT_COUNT = 8;
 
 /**
- * One seat chooses once per pass until a pack holds a single card, which the draft commits
- * automatically. A fourteen-card pack therefore needs thirteen explicit choices per round.
+ * One seat chooses once per pass down to and including the sole last card, which is a real
+ * pick a drafter can watch happen. A fourteen-card pack is fourteen choices per round.
  */
-export const PICKS_PER_ROUND = PACK_SIZE - 1;
+export const PICKS_PER_ROUND = PACK_SIZE;
 
 export interface TableView {
   readonly complete: boolean;

@@ -15,6 +15,7 @@ import { POOL_GROUPINGS, groupPool, type PoolGrouping } from "./pool.ts";
 import { remainingMs, type ServerFrame } from "./protocol.ts";
 import { RoomClient, type DriverSocket, type DriverStatus } from "./room-client.ts";
 import { createRoom, readTypedCode, socketUrl } from "./rooms.ts";
+import { createSounds, type ToneContext } from "./sounds.ts";
 import { cardControl, clearUnusableMarks, faceDownDeck, identities, poolGroup, usableIn } from "./table-render.ts";
 
 interface PublicParticipant {
@@ -160,6 +161,11 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   let state: RoomPageState | null = null;
   let deadlineTicker: number | null = null;
   let deadlineTotalMs = 0;
+
+  // The table's sounds. The browser's own AudioContext arrives lazily on the first door click,
+  // which is the user gesture the autoplay rules want; a world without one stays silent.
+  const sounds = createSounds(() =>
+    typeof AudioContext === "undefined" ? null : new AudioContext() as unknown as ToneContext);
 
   const self = (): PublicParticipant | undefined =>
     state?.participants.find(({ id }) => id === state?.selfId);
@@ -515,6 +521,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     if (!showing || state === null || client === null) {
       deadlineRegion.hidden = true;
       stopTicker();
+      sounds.cancelCountdown();
       return;
     }
     deadlineRegion.hidden = false;
@@ -525,6 +532,14 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     const timed = state.deadlineAt !== null;
     deadlineBar.hidden = !timed;
     deadlineSeconds.hidden = !timed;
+    // The audible countdown belongs to picking deadlines alone; the deadline itself is the
+    // arming key, so renders repeat harmlessly and an accelerated clock re-schedules its ticks.
+    if (state.phase === "picking" && state.deadlineAt !== null) {
+      sounds.armCountdown(state.deadlineAt,
+        remainingMs(client.clockEstimate(), state.deadlineAt, Date.now()));
+    } else {
+      sounds.cancelCountdown();
+    }
     if (!timed) {
       stopTicker();
       return;
@@ -642,12 +657,21 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
           seat.seatId === seatId ? { ...seat, hasQueued: payload.hasQueued === true } : seat);
         break;
       }
-      case "private_pack_pool":
-        state.view = payload as unknown as PrivateView;
+      case "private_pack_pool": {
+        const view = payload as unknown as PrivateView;
+        // A pack you have not seen before is in hand — the one moment worth a beep, and it
+        // arrives by socket even in a background tab.
+        if (view.pack !== null && view.pack.id !== state.view?.pack?.id) sounds.packBeep();
+        state.view = view;
         break;
-      case "feed_appended":
-        appendFeed(payload.event as FeedEntry);
+      }
+      case "feed_appended": {
+        const entry = payload.event as FeedEntry;
+        // Only a line that actually shows in the story box pops; silent event types stay silent.
+        if (feedLine(entry) !== "") sounds.pop();
+        appendFeed(entry);
         break;
+      }
       case "ack":
         if (typeof payload.queued === "string" && state.view !== null) {
           state.view = { ...state.view, queued: payload.queued };
@@ -667,6 +691,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   };
 
   const endRoom = (message: string): void => {
+    sounds.cancelCountdown();
     if (deadlineTicker !== null) {
       clearInterval(deadlineTicker);
       deadlineTicker = null;
@@ -771,6 +796,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   (el("#create-form") as HTMLFormElement).onsubmit = (event) => {
     event.preventDefault();
+    // The submit click is a real user gesture — the one moment the autoplay rules let the
+    // page's sounds come to life, and it must happen before any await loses the activation.
+    sounds.unlock();
     // Rooms carry no chosen name; the minted eight-character code is the room's whole identity.
     // The host's own name travels the same optional way a joiner's does.
     const name = (el("#create-name") as HTMLInputElement).value.trim();
@@ -803,6 +831,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   (el("#join-form") as HTMLFormElement).onsubmit = (event) => {
     event.preventDefault();
+    sounds.unlock();
     const code = readTypedCode((el("#join-code") as HTMLInputElement).value);
     if (code === null) {
       roomStatus.textContent = "That is not a room code. Codes are eight letters and numbers.";
