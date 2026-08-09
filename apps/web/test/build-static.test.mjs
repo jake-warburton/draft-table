@@ -765,6 +765,50 @@ test("the room caption stays live without a timer and acceleration reduces the e
   assert.equal(nodes.status.className, "visually-hidden", "the detailed status remains available to screen readers");
 });
 
+test("a room phase change clears a hovered review card preview", async (t) => {
+  const { nodes, world, serve } = openRoomWorld(t);
+  nodes["create-form"].onsubmit({ preventDefault: () => {} });
+  await flush();
+  const socket = world.sockets[0];
+  socket.onopen();
+  const [hello] = socket.sent;
+  serve(socket, "hello_ack", {
+    self: { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }
+  }, { commandId: hello.commandId });
+  serve(socket, "snapshot", {
+    phase: "review", config: {}, passwordProtected: false,
+    participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
+    feed: [], self: "p1",
+    draft: {
+      status: "review", round: 2, pick: 1, passDirection: "right", packSize: 14,
+      seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
+    },
+    deadlineAt: null
+  });
+  serve(socket, "private_pack_pool", {
+    seatId: "seat-1", pack: null,
+    pool: [{ instanceId: "r1s1-0", cardId: "OMN092" }], queued: null
+  });
+
+  const preview = nodes["card-preview"];
+  const [card] = pooledCards(nodes.pool);
+  card.onmouseenter({ clientX: 100, clientY: 60 });
+  assert.equal(preview.hidden, false, "review art is visible while its card owns the hover");
+  assert.equal(preview.children.length, 1);
+
+  serve(socket, "phase_changed", {
+    phase: "picking", status: "picking", round: 2, pick: 1, passDirection: "right", packSize: 14,
+    seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
+  }, { stateVersion: 2 });
+  serve(socket, "private_pack_pool", {
+    seatId: "seat-1", pack: { id: "r2s1", cards: [] }, pool: null, queued: null
+  }, { stateVersion: 2 });
+
+  assert.equal(preview.hidden, true, "the phase render hides the preview without a pointer event");
+  assert.equal(preview.children.length, 0, "the vanished review card leaves no preview art behind");
+  assert.equal(nodes.pool.children[0].className, "deck", "the next picking phase has a face-down pool");
+});
+
 test("the page opens at the door: forms and solo start, no table, no results", (t) => {
   const nodes = openBuiltClient(t);
   assert.equal(nodes.rooms.hidden, false, "the create and join forms greet you");

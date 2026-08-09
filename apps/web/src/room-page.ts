@@ -16,7 +16,7 @@ import { remainingMs, type ServerFrame } from "./protocol.ts";
 import { RoomClient, type DriverSocket, type DriverStatus } from "./room-client.ts";
 import { createRoom, readTypedCode, socketUrl } from "./rooms.ts";
 import { createSounds, type ToneContext } from "./sounds.ts";
-import { cardControl, clearUnusableMarks, faceDownDeck, identities, poolGroup, usableIn } from "./table-render.ts";
+import { cardControl, clearCardPreview, clearUnusableMarks, faceDownDeck, identities, poolGroup, usableIn } from "./table-render.ts";
 
 interface PublicParticipant {
   readonly id: string;
@@ -403,6 +403,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   const renderDraft = (): void => {
     if (state === null) return;
+    clearCardPreview();
     const review = state.phase === "review";
     const complete = state.phase === "complete";
     const spectating = self()?.seat === null;
@@ -704,6 +705,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   };
 
   const endRoom = (message: string): void => {
+    clearCardPreview();
     sounds.cancelCountdown();
     if (deadlineTicker !== null) {
       clearInterval(deadlineTicker);
@@ -769,6 +771,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   };
 
   const enterRoom = (code: string, hello: { name?: string; password?: string; hostClaim?: string }): void => {
+    clearCardPreview();
     clearUnusableMarks();
     // The password is never kept by the browser: it lives in memory for this room's life,
     // and a returning drafter brings it back by link or by typing it (decided 2026-08-09).

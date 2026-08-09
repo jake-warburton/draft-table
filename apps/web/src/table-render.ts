@@ -124,12 +124,12 @@ const showPreview = (card: DraftCard, clientX: number, clientY: number): void =>
   placePreview(element, clientX, clientY);
 };
 
-const hidePreview = (): void => {
+export const clearCardPreview = (): void => {
+  previewing = null;
   const element = document.querySelector("#card-preview") as HTMLElement | null;
   if (element === null) return;
   element.hidden = true;
   element.replaceChildren();
-  previewing = null;
 };
 
 export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElement => {
@@ -159,12 +159,12 @@ export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElem
   // card in the floating preview, which follows the cursor and leaves with it.
   item.onmouseenter = (event: MouseEvent) => { showPreview(card, event.clientX, event.clientY); };
   item.onmousemove = (event: MouseEvent) => { showPreview(card, event.clientX, event.clientY); };
-  item.onmouseleave = hidePreview;
+  item.onmouseleave = clearCardPreview;
   item.onfocus = () => {
     const rect = typeof item.getBoundingClientRect === "function" ? item.getBoundingClientRect() : null;
     showPreview(card, rect?.right ?? PREVIEW_MARGIN_PX, rect?.top ?? PREVIEW_MARGIN_PX);
   };
-  item.onblur = hidePreview;
+  item.onblur = clearCardPreview;
   return withArt(item, card);
 };
 

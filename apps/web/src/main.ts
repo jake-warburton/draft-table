@@ -2,7 +2,7 @@ import { OMENS_SET_SNAPSHOT } from "./cards.ts";
 import { FABRARY_IMPORT_URL, fabraryDeckName, fabraryEntries, fabraryImportLink, fabraryTextList } from "./fabrary.ts";
 import { POOL_GROUPINGS, groupPool, type PoolGrouping } from "./pool.ts";
 import { DEFAULT_SEAT_COUNT, chooseCard, createTable, viewTable } from "./table.ts";
-import { cardControl, clearUnusableMarks, faceDownDeck, identities, poolGroup, usableIn } from "./table-render.ts";
+import { cardControl, clearCardPreview, clearUnusableMarks, faceDownDeck, identities, poolGroup, usableIn } from "./table-render.ts";
 import { initRoomsPage } from "./room-page.ts";
 import type { DraftCard } from "@draft-table/draft";
 
@@ -93,6 +93,7 @@ const paintPoolCount = (pool: readonly DraftCard[]): void => {
 
 const render = (): void => {
   if (!soloActive) return;
+  clearCardPreview();
   const view = viewTable(state);
   if (view.complete && soloCompletedAt === null) soloCompletedAt = new Date();
   if (soloScreen === "draft" && view.complete) soloScreen = "results";
@@ -181,6 +182,7 @@ continueControl.onclick = () => {
 };
 
 const dealFresh = (): void => {
+  clearCardPreview();
   clearUnusableMarks();
   reviewing = false;
   soloScreen = "draft";
