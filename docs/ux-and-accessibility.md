@@ -18,7 +18,7 @@ External citation IDs resolve in the [research source register](research.md#sour
 - `Create room` and `Join room` are the primary actions.
 - Creating asks for an optional host display name and the table options; the browser generates every room's password. The room's identity is its auto-assigned code, and `Fill empty seats with bots` is an immediate host action on the seat screen. Omens is the only enabled set.
 - Joining from a share URL shows the generated temporary name in an editable field before submitting.
-- A `#key` fragment password is read locally and prefilled into the join form. Once accepted, it is persisted per room in local storage for reloads; it never enters an HTTP request. Typed eight-symbol passwords use the room code's forgiving Crockford rules (case, hyphens, `O`/`0`, and `I`/`L`); anything not code-shaped passes through unchanged for compatibility.
+- A `#key` fragment password is read locally and prefilled into the join form. It never enters an HTTP request, and the browser never stores it; a reload re-supplies it by link or the door's prompt. Typed eight-symbol passwords use the room code's forgiving Crockford rules (case, hyphens, `O`/`0`, and `I`/`L`); anything not code-shaped passes through unchanged for compatibility.
 - Errors distinguish room not found/expired, `Password required`, `Incorrect password`, participant limit, spectators disabled, and incompatible protocol.
 
 ### 2. Lobby

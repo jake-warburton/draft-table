@@ -584,9 +584,9 @@ test("creating a room walks the page into a live lobby and stands the solo table
   assert.equal(nodes["room-password"].textContent, `Password: ${minted}`);
   assert.equal(nodes["lobby-seats"].children[0].children[0].textContent, "Drafter 1 (host)");
   assert.equal(nodes["lobby-start"].hidden, false, "the host sees the start control");
+  assert.deepEqual([...world.storage.keys()], ["draft-table:credential:A1B2C3D4"],
+    "the credential is the only thing the browser keeps — the password lives in memory and the link");
   assert.equal(world.storage.get("draft-table:credential:A1B2C3D4"), "issued", "the issued credential is kept");
-  assert.equal(world.storage.get("draft-table:password:A1B2C3D4"), minted,
-    "the accepted password is kept under this room's canonical code for reloads");
 
   serve(socket, "snapshot", {
     phase: "lobby", config: {}, passwordProtected: false,
@@ -599,16 +599,6 @@ test("creating a room walks the page into a live lobby and stands the solo table
   assert.equal(nodes["lobby-start"].hidden, true, "a guest sees no start control");
   assert.equal(nodes["lobby-randomize"].hidden, true, "nor the shuffle");
 
-  nodes["room-leave"].onclick();
-  nodes["join-code"].value = "a1b2-c3d4";
-  nodes["join-password"].value = "";
-  nodes["join-form"].onsubmit({ preventDefault: () => {} });
-  const reloadedSocket = world.sockets.at(-1);
-  reloadedSocket.onopen();
-  assert.equal(reloadedSocket.sent[0].payload.password, minted,
-    "returning to the room restores its accepted password without asking again");
-  assert.equal(nodes["room-password"].textContent, `Password: ${minted}`,
-    "the restored password remains visible on the lobby wall");
 });
 
 test("a started room deals the pack onto the same table and clicking a card queues it", async (t) => {
@@ -818,27 +808,18 @@ test("opening an invite link fills the join form, however the code was spelled",
   assert.equal(nodes.rooms.hidden, false, "the door is the page an invite opens on");
 });
 
-test("a reload restores this room's accepted password into the join and lobby screens", (t) => {
+test("a reload never digs a password out of browser storage", (t) => {
+  // Even a password somehow sitting in storage is dead data: the door asks, or the link carries.
   const storage = new Map([["draft-table:password:A1B2C3D4", "Q9RST2VW"]]);
-  const { nodes, world, serve } = openRoomWorld(t, {
+  const { nodes, world } = openRoomWorld(t, {
     storage, location: { search: "?join=a1b2-c3d4", hash: "" }
   });
 
-  assert.equal(nodes["join-password"].value, "Q9RST2VW", "the reloaded door restores this room's key");
+  assert.equal(nodes["join-password"].value, "", "the reloaded door asks; it does not remember");
   nodes["join-form"].onsubmit({ preventDefault: () => {} });
   const socket = world.sockets[0];
   socket.onopen();
-  assert.equal(socket.sent[0].payload.password, "Q9RST2VW", "the restored key authenticates the reload");
-  serve(socket, "hello_ack", {
-    self: { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }
-  }, { commandId: socket.sent[0].commandId });
-  serve(socket, "snapshot", {
-    phase: "lobby", config: {}, passwordProtected: true,
-    participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
-    feed: [], self: "p1"
-  });
-  assert.equal(nodes["room-password"].textContent, "Password: Q9RST2VW",
-    "the reloaded lobby keeps showing the password");
+  assert.equal(socket.sent[0].payload.password, undefined, "no stored key ever authenticates a join");
 });
 
 test("a missing room password refusal returns to the intact door and prompts for it", (t) => {
@@ -855,7 +836,7 @@ test("a missing room password refusal returns to the intact door and prompts for
   assert.equal(nodes["join-code"].value, "a1b2-c3d4", "the code stays exactly as typed");
   assert.equal(nodes["join-name"].value, "Returning drafter", "the join form remains intact");
   assert.equal(nodes["join-password"].focused, true, "the password field receives focus");
-  assert.equal(nodes["room-status"].textContent, "Password required — enter the room password to join.");
+  assert.equal(nodes["room-status"].textContent, "Password required. Enter the room password to join.");
   assert.deepEqual([...world.storage], [], "no password is invented or stored before the gate accepts one");
 });
 

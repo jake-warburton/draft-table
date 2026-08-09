@@ -100,7 +100,6 @@ const feedLine = (entry: FeedEntry): string => {
 };
 
 const LOBBY_SEAT_COUNT = 8;
-const roomPasswordKey = (code: string): string => `draft-table:password:${code}`;
 
 export interface RoomPageRegions {
   element(selector: string): HTMLElement;
@@ -591,11 +590,6 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       case "hello_ack": {
         const selfInfo = payload.self as { id?: string } | undefined;
         if (typeof selfInfo?.id === "string") state.selfId = selfInfo.id;
-        // The gate has accepted this room password. Keep it under this room's canonical code so
-        // a reload can put the password back on the lobby wall and reconnect without asking.
-        if (activeRoomPassword !== null) {
-          localStorage.setItem(roomPasswordKey(state.code), activeRoomPassword);
-        }
         return;
       }
       case "snapshot": {
@@ -746,7 +740,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
         const missingPassword = status.reason === "wrong_password" && activeRoomPassword === null;
         endRoom(status.reason === "wrong_password"
           ? missingPassword
-            ? "Password required — enter the room password to join."
+            ? "Password required. Enter the room password to join."
             : "Incorrect password."
           : `The room turned this join away (${status.reason}).`);
         if (status.reason === "wrong_password") {
@@ -764,9 +758,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   const enterRoom = (code: string, hello: { name?: string; password?: string; hostClaim?: string }): void => {
     clearUnusableMarks();
-    const rememberedPassword = localStorage.getItem(roomPasswordKey(code));
-    const password = hello.password ?? rememberedPassword ?? null;
-    const roomHello = password === null ? hello : { ...hello, password };
+    // The password is never kept by the browser: it lives in memory for this room's life,
+    // and a returning drafter brings it back by link or by typing it (decided 2026-08-09).
+    const password = hello.password ?? null;
     deadlineTotalMs = 0;
     lobbySeating = "";
     state = {
@@ -793,7 +787,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     passwordLabel.textContent = activeRoomPassword === null ? "" : `Password: ${activeRoomPassword}`;
     passwordLabel.hidden = activeRoomPassword === null;
     renderShare(code, activeRoomPassword);
-    client = new RoomClient(code, roomHello, {
+    client = new RoomClient(code, hello, {
       openSocket: (roomCode) =>
         new WebSocket(socketUrl(location.protocol, location.host, roomCode)) as unknown as DriverSocket,
       now: () => Date.now(),
@@ -889,10 +883,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     (el("#join-code") as HTMLInputElement).value = invited;
     const invitedKey = readTypedCode(
       new URLSearchParams((globalThis.location?.hash ?? "").replace(/^#/u, "")).get("key") ?? "");
-    const rememberedKey = localStorage.getItem(roomPasswordKey(invited));
-    if (invitedKey !== null || rememberedKey !== null) {
-      (el("#join-password") as HTMLInputElement).value = invitedKey ?? rememberedKey ?? "";
-    }
+    if (invitedKey !== null) (el("#join-password") as HTMLInputElement).value = invitedKey;
     roomStatus.textContent = `You are invited to room ${invited}.`;
     (el("#join-name") as HTMLInputElement).focus();
   }

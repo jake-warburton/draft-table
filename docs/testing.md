@@ -116,7 +116,7 @@ Each scenario uses isolated browser contexts/local storage; network frames are c
 | Pause | timer/progress freezes across clients, queue replacement works, stale alarm no visible advance, resume synchronized. |
 | Disconnect/reconnect | same context reclaims; new context spectator; deadlines/random fallback continue; host controls disappear/return. |
 | Seat vacancy/replacement | explicit voluntary non-host drafter leave and host removal each atomically clear the queued choice before either fallback or spectator fill; fill inherits the correct pack/pool but no queue; old identity cannot pick. |
-| Password fragment | no fragment/password in HTTP request, WS URL, Referer, logs, or Fabrary link; accepted password persists only under its canonical room code; reload restores it; wrong password is not stored and sees no room state. |
+| Password fragment | no fragment/password in HTTP request, WS URL, Referer, logs, or Fabrary link; no password ever enters browser storage; a reload re-supplies it by link or the door's prompt; a wrong password sees no room state. |
 | Keyboard | Tab reaches every card/control; Enter queues/replaces; no pointer; seat Move/swap alternative; visible focus. |
 | Screen reader semantics | accessibility tree names cards/treatments/timer/role/status; live announcements bounded; no colour-only state. |
 | Reduced motion/contrast | emulated reduced motion disables transitions; grayscale/high-contrast cues remain; timer/RF/queue recognizable. |
