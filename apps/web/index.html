@@ -10,11 +10,6 @@
   </head>
   <body>
     <main>
-      <header class="masthead">
-        <h1 class="wordmark">Draft Table</h1>
-        <p class="masthead-note">Unofficial fan project — <a href="#about">about</a></p>
-      </header>
-
       <div class="board">
       <div class="board-main">
       <section id="rooms" aria-labelledby="rooms-title">
@@ -48,9 +43,6 @@
           </p>
         </div>
       </section>
-
-      <p id="room-status" role="status" aria-live="polite"></p>
-      <p id="room-controls" hidden><button id="room-leave" type="button" class="ghost">Leave the room</button></p>
 
       <section id="pack-section" aria-labelledby="pack-title">
         <h2 id="pack-title">
@@ -86,24 +78,22 @@
         <button id="restart" type="button">Deal a new draft</button>
       </section>
 
-      <footer id="about">
-        <h2>About Draft Table</h2>
-        <p>A full three-round booster draft, dealt from the reviewed Omens set snapshot with its real collation weights — solo against bots, or live with up to eight drafters and a spectator rail. Card images are served by Legend Story Studios from their own public host; a card that cannot load its art still shows its name.</p>
-        <p>Draft Table is an unofficial fan project, not affiliated with Legend Story Studios. Legend Story Studios®, Flesh and Blood™, and set names are trademarks of Legend Story Studios. Flesh and Blood characters, cards, logos, and art are property of Legend Story Studios. Card images are © Legend Story Studios.</p>
-      </footer>
       </div>
 
       <aside class="board-side">
-        <section id="room-story" aria-labelledby="story-title" hidden>
-          <h2 id="story-title">Around the table</h2>
+        <p id="room-status" role="status" aria-live="polite" hidden></p>
+
+        <section id="room-story" aria-label="Around the table" hidden>
           <ol id="room-feed" role="log" aria-live="polite"></ol>
         </section>
 
         <p id="room-deadline" hidden>
-          <span id="deadline-label">Time remaining</span>
+          <span id="deadline-label"></span>
           <progress id="deadline-bar" max="1000" value="1000"></progress>
           <span id="deadline-seconds" role="timer"></span>
         </p>
+
+        <p id="room-controls" hidden><button id="room-leave" type="button" class="ghost">Leave the room</button></p>
       </aside>
       </div>
     </main>

@@ -22,6 +22,7 @@ interface PublicParticipant {
   readonly host: boolean;
   readonly connected: boolean;
   readonly seat: number | null;
+  readonly bot?: boolean;
 }
 
 interface PublicSeat {
@@ -87,6 +88,7 @@ const feedLine = (entry: FeedEntry): string => {
     case "leave": return `${entry.name} left.`;
     case "removed": return `${entry.name} was removed.`;
     case "seats": return `${entry.name} rearranged the seats.`;
+    case "bots": return `${entry.name} filled the empty seats with bots.`;
     case "start": return `${entry.name} started the draft.`;
     case "review": return "The pack is drafted — review time.";
     case "completion": return "The draft is complete.";
@@ -105,7 +107,17 @@ export interface RoomPageRegions {
 
 export const initRoomsPage = (regions: RoomPageRegions): void => {
   const el = regions.element;
-  const roomStatus = el("#room-status");
+  const roomStatusRegion = el("#room-status");
+  /**
+   * The connection notice lives in the sidebar now; an empty notice hides its element so the
+   * whole sidebar can collapse on screens that show nothing else.
+   */
+  const roomStatus = {
+    set textContent(text: string) {
+      roomStatusRegion.textContent = text;
+      roomStatusRegion.hidden = text === "";
+    }
+  };
   const roomsSection = el("#rooms");
   const roomControls = el("#room-controls");
   const forms = el("#room-forms");
@@ -123,6 +135,8 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const deadlineRegion = el("#room-deadline");
   const deadlineBar = el("#deadline-bar") as HTMLProgressElement;
   const deadlineSeconds = el("#deadline-seconds");
+  const deadlineLabel = el("#deadline-label");
+  const packTitle = el("#pack-title");
   const packSection = el("#pack-section");
   const poolSection = el("#pool-section");
   const packRegion = el("#pack");
@@ -187,9 +201,14 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   };
 
   const participantLabel = (occupant: PublicParticipant): string =>
-    `${occupant.name}${occupant.host ? " (host)" : ""}${occupant.connected ? "" : " — away"}`;
+    occupant.bot === true
+      ? `🤖 ${occupant.name}`
+      : `${occupant.name}${occupant.host ? " (host)" : ""}${occupant.connected ? "" : " — away"}`;
 
-  /** The no-mouse path to the same moves: a picker beside each name, host only. */
+  /**
+   * The no-mouse path to the same moves: a picker beside each name, host only. A person can
+   * step to the spectator rail or be removed from the room; a bot holds a seat or is removed.
+   */
   const seatPicker = (occupant: PublicParticipant): HTMLElement => {
     const picker = document.createElement("select") as HTMLSelectElement;
     picker.className = "seat-move";
@@ -201,12 +220,25 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       option.textContent = `Seat ${position + 1}`;
       picker.append(option);
     }
-    const spectate = document.createElement("option");
-    spectate.setAttribute("value", "spectators");
-    spectate.textContent = "Spectators";
-    picker.append(spectate);
+    if (occupant.bot !== true) {
+      const spectate = document.createElement("option");
+      spectate.setAttribute("value", "spectators");
+      spectate.textContent = "Spectators";
+      picker.append(spectate);
+    }
+    // The permanent host cannot be removed, so their own picker never offers it.
+    if (!occupant.host) {
+      const remove = document.createElement("option");
+      remove.setAttribute("value", "remove");
+      remove.textContent = occupant.bot === true ? "Remove bot" : "Remove from room";
+      picker.append(remove);
+    }
     picker.value = occupant.seat === null ? "spectators" : String(occupant.seat);
     picker.onchange = () => {
+      if (picker.value === "remove") {
+        client?.send("remove_participant", { participantId: occupant.id });
+        return;
+      }
       sendMove(occupant.id, picker.value === "spectators" ? "spectators" : Number(picker.value));
     };
     return picker;
@@ -240,14 +272,13 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     codeLabel.textContent = state.code;
     const hosting = self()?.host === true;
     botsControl.hidden = !hosting;
-    botsControl.setAttribute("aria-pressed", String(state.config?.bots ?? true));
     randomizeControl.hidden = !hosting;
     startControl.hidden = !hosting;
 
     // Frames that change nothing about the people — acks, notices, deadlines — must not tear
     // the rows down: the host may have a picker open, and a rebuild would close it under them.
     const seating = JSON.stringify([state.code, hosting, state.participants.map((entry) =>
-      [entry.id, entry.name, entry.host, entry.connected, entry.seat])]);
+      [entry.id, entry.name, entry.host, entry.connected, entry.seat, entry.bot === true])]);
     if (seating === lobbySeating) return;
     lobbySeating = seating;
 
@@ -309,7 +340,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       const item = document.createElement("li");
       const name = document.createElement("span");
       name.className = "board-name";
-      name.textContent = seat.bot === true ? "Bot" : seatName(seat.participantId);
+      name.textContent = seat.bot === true
+        ? `🤖 ${state?.participants.find(({ id }) => id === seat.participantId)?.name ?? "Bot"}`
+        : seatName(seat.participantId);
       item.append(name);
       if ((seat.participantId !== null || seat.bot === true) && picking) {
         const mark = document.createElement("span");
@@ -335,11 +368,16 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     const spectating = self()?.seat === null;
     roundNumber.textContent = String(state.round);
     pickNumber.textContent = String(state.pick);
-    draftingHeading.hidden = review;
+    // While picking, the table speaks through the clock bar alone; the one heading that earns
+    // its place is the review title between packs.
+    packTitle.hidden = !review;
+    draftingHeading.hidden = true;
     reviewHeading.hidden = !review;
     reviewPack.textContent = String(Math.max(1, state.round - 1));
     continueControl.hidden = true;
     const queuedNote = state.view?.queued === null ? "Choose a card." : "Queued. You may still change it.";
+    // The status line stays for screen readers but no longer takes the room's space.
+    statusRegion.className = "visually-hidden";
     statusRegion.textContent = complete
       ? spectating ? "Draft complete." : "Draft complete. Your pool is below."
       : spectating
@@ -431,16 +469,38 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     feedList.scrollTop = feedList.scrollHeight;
   };
 
+  const stopTicker = (): void => {
+    if (deadlineTicker !== null) {
+      clearInterval(deadlineTicker);
+      deadlineTicker = null;
+    }
+  };
+
+  /**
+   * The bar's caption carries the table's live facts — which pack and pick this is, and how
+   * many seats have picked — so the region shows through picking and review even when the room
+   * runs without timers; only the countdown itself needs a deadline.
+   */
   const renderDeadline = (): void => {
-    if (state === null || state.deadlineAt === null || client === null || state.phase === "complete") {
+    const showing = state !== null && client !== null
+      && (state.phase === "picking" || state.phase === "review");
+    if (!showing || state === null || client === null) {
       deadlineRegion.hidden = true;
-      if (deadlineTicker !== null) {
-        clearInterval(deadlineTicker);
-        deadlineTicker = null;
-      }
+      stopTicker();
       return;
     }
     deadlineRegion.hidden = false;
+    const queuedCount = state.seats.filter((seat) => seat.hasQueued).length;
+    deadlineLabel.textContent = state.phase === "review"
+      ? `Pack ${Math.max(1, state.round - 1)} review`
+      : `Pack ${state.round} · Pick ${state.pick} · ${queuedCount}/${state.seats.length} picked`;
+    const timed = state.deadlineAt !== null;
+    deadlineBar.hidden = !timed;
+    deadlineSeconds.hidden = !timed;
+    if (!timed) {
+      stopTicker();
+      return;
+    }
     const update = (): void => {
       if (state === null || state.deadlineAt === null || client === null) return;
       const left = remainingMs(client.clockEstimate(), state.deadlineAt, Date.now());
@@ -541,7 +601,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       }
       case "deadline_changed": {
         state.deadlineAt = (payload.deadlineAt ?? null) as number | null;
-        if (state.deadlineAt !== null && client !== null) {
+        // One clock, the server's. A fresh phase deadline re-bases the bar; an accelerated one
+        // reduces the same bar to what little remains, which is the whole point of showing it.
+        if (state.deadlineAt !== null && client !== null && payload.accelerated !== true) {
           deadlineTotalMs = Math.max(0, remainingMs(client.clockEstimate(), state.deadlineAt, Date.now()));
         }
         break;
@@ -586,6 +648,11 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     clearUnusableMarks();
     packSection.hidden = false;
     poolSection.hidden = false;
+    // The solo table gets its heading and visible status line back.
+    packTitle.hidden = false;
+    draftingHeading.hidden = false;
+    reviewHeading.hidden = true;
+    statusRegion.className = "";
     client?.stop("done");
     client = null;
     state = null;
@@ -710,11 +777,10 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     });
   };
 
-  // One toggle on the seat screen itself: whether the empty seats become bots at the start.
+  // One action on the seat screen itself: the empty seats fill with named bots, visibly, now.
+  // Each bot then sits in the list like anyone else, movable and removable one by one.
   botsControl.onclick = () => {
-    if (state?.config == null) return;
-    const { timers, poolHidden, spectators, bots } = state.config;
-    client?.send("update_config", { timers, poolHidden, spectators, bots: !bots });
+    client?.send("fill_bots", {});
   };
   randomizeControl.onclick = () => {
     client?.send("set_seat_randomization", { mode: "randomize_now" });

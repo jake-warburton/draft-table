@@ -61,7 +61,7 @@ class Element {
  */
 const openBuiltClient = (t, options = {}) => {
   const ids = ["pack", "status", "pool", "pool-grouping", "pool-count", "round", "pick", "restart",
-    "drafting-heading", "review-heading", "review-pack", "continue",
+    "pack-title", "drafting-heading", "review-heading", "review-pack", "continue",
     "export", "export-link", "export-list", "export-copy", "export-status",
     "rooms", "room-status", "room-forms", "create-form", "create-password", "create-timers",
     "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name",
@@ -999,7 +999,7 @@ test("during the review the board keeps its seats but drops the pick marks", asy
     "no one is picking during a review");
 });
 
-test("the host's seat screen owns the bots toggle, whole object out, pressed state back", async (t) => {
+test("the host's seat screen fills bots on click and the seats show them by name", async (t) => {
   const { nodes, serve, socket } = await lobbyOfThree(t);
   serve(socket, "snapshot", {
     phase: "lobby", config: { timers: true, poolHidden: true, spectators: true, bots: true },
@@ -1007,19 +1007,21 @@ test("the host's seat screen owns the bots toggle, whole object out, pressed sta
     participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
     feed: [], self: "p1"
   }, { stateVersion: 2 });
-  assert.equal(nodes["lobby-bots"].hidden, false, "the toggle lives where the seats are assigned");
-  assert.equal(nodes["lobby-bots"].attributes["aria-pressed"], "true", "bots are on by default");
+  assert.equal(nodes["lobby-bots"].hidden, false, "the action lives where the seats are assigned");
 
   nodes["lobby-bots"].onclick();
-  const sent = socket.sent.filter((frame) => frame.type === "update_config").at(-1);
-  assert.deepEqual(sent.payload, { timers: true, poolHidden: true, spectators: true, bots: false },
-    "the whole safe-option object travels, with only bots flipped");
+  const sent = socket.sent.filter((frame) => frame.type === "fill_bots").at(-1);
+  assert.deepEqual(sent.payload, {}, "filling the seats is one action, not a config write");
 
-  serve(socket, "config_changed", {
-    config: { timers: true, poolHidden: true, spectators: true, bots: false }
+  serve(socket, "participants_changed", {
+    participants: [
+      { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 },
+      { id: "b1", name: "Bot 1", host: false, connected: false, seat: 1, bot: true }
+    ]
   }, { stateVersion: 3 });
-  assert.equal(nodes["lobby-bots"].attributes["aria-pressed"], "false",
-    "the pressed state follows the room's answer, not the click");
+  const seatRows = nodes["lobby-seats"].children.map((row) => row.textContent);
+  assert.ok(seatRows[1].includes("🤖 Bot 1"), "the filled seat shows the bot by icon and name");
+  assert.ok(!seatRows[1].includes("away"), "a bot is never away; it just never connects");
 });
 
 test("a guest's seat screen has no bots toggle", async (t) => {
@@ -1039,7 +1041,7 @@ test("the board names a bot seat as a bot and marks its picks", async (t) => {
 
   const [board] = nodes.pack.children;
   assert.deepEqual(board.children.map((row) => row.textContent),
-    ["Drafter 1picking…", "Botpicked"],
+    ["Drafter 1picking…", "🤖 Botpicked"],
     "a bot is named a bot, never an empty seat, and never away");
 });
 

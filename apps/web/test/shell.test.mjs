@@ -14,12 +14,11 @@ const clientSources = readdirSync(file("src"))
 const IMAGE_ORIGIN = "https://legendstory-production-s3-public.s3.amazonaws.com";
 const FABRARY_ORIGIN = "https://fabrary.net";
 
-test("the shell states exactly what card material it uses and where images come from", () => {
+// The captain removed the visible about/attribution copy (2026-08-09); the shell must still
+// never claim invented material. Restore a visible attribution line before any public release —
+// the fan-content posture in the product docs expects one.
+test("the shell deals no invented material", () => {
   const html = read("index.html");
-  assert.match(html, /not affiliated with Legend Story Studios/i);
-  assert.match(html, /reviewed Omens set snapshot/i);
-  assert.match(html, /real collation weights/i);
-  assert.match(html, /card images are served by Legend Story Studios/i);
   assert.doesNotMatch(html, /invented fixtures|placeholder/i, "the shell no longer deals invented material");
 });
 
@@ -88,8 +87,8 @@ test("the stylesheet keeps visible focus, reduced motion, and a phone layout", (
 
 test("the stylesheet deals the pack five to a row and stacks the pool into piles", () => {
   const css = read("styles.css");
-  assert.match(css, /\.cards\s*{[^}]*grid-template-columns:\s*repeat\(5,\s*1fr\)/,
-    "a fresh fourteen-card pack reads as rows of five, five, and four");
+  assert.match(css, /\.cards\s*{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/,
+    "a fresh fourteen-card pack reads as rows of five that shrink with the window, never past it");
   assert.match(css, /\.pool-card:not\(:last-child\)\s*{[^}]*aspect-ratio:\s*3760\s*\/\s*526/,
     "every covered card is a clipped strip exactly a tenth of a card tall");
   assert.match(css, /\.pool-card:not\(:last-child\)\s*{[^}]*overflow:\s*hidden/,

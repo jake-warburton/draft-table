@@ -388,7 +388,8 @@ test("hello mints a credential, seats the drafter, and answers ack then snapshot
     name: "Drafter 1",
     host: false,
     connected: true,
-    seat: 0
+    seat: 0,
+    bot: false
   });
   const [snapshot] = frames(socket, "snapshot");
   assert.equal(snapshot.payload.phase, "lobby");

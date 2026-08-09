@@ -52,33 +52,6 @@ section {
   white-space: nowrap;
 }
 
-/* ---------- Masthead: a slim wordmark bar, not a billboard. ---------- */
-
-.masthead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.25rem 0 0.75rem;
-}
-
-.wordmark {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-}
-
-.masthead-note {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--soft);
-}
-
-.masthead-note a {
-  color: inherit;
-}
-
 /* ---------- The door: straight to the action cards. ---------- */
 
 #room-forms {
@@ -99,8 +72,7 @@ section {
 
 .door-card h3,
 .solo-card h2,
-#export h2,
-#room-story h2 {
+#export h2 {
   margin: 0 0 1rem;
   font-size: 0.8rem;
   font-weight: 700;
@@ -266,21 +238,6 @@ a.link-button:hover {
   margin-top: 0;
 }
 
-#about {
-  margin-top: 4rem;
-  padding: 2rem 1rem 1rem;
-  border-top: 1px solid var(--edge);
-  color: var(--soft);
-  font-size: 0.85rem;
-  line-height: 1.65;
-}
-
-#about h2 {
-  font-size: 0.8rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 /* ---------- The table: pack, statuses, and the pool. ---------- */
 
 h2 {
@@ -308,10 +265,16 @@ h2 {
   font-size: 0.9rem;
 }
 
-/* Five to a row, so a fresh fourteen-card pack reads as rows of five, five, and four. */
+/*
+ * Five to a row, so a fresh fourteen-card pack reads as rows of five, five, and four.
+ * The tracks and the cards both declare a zero minimum: a bare 1fr track's automatic
+ * minimum is the card's min-content, which some engines derive from the art's intrinsic
+ * 376px — five of those overflow a narrow window. Zero minimums make the row genuinely
+ * fluid, so the pack always fits the viewport and the art scales down with its column.
+ */
 .cards {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.9rem;
 }
 
@@ -320,6 +283,7 @@ h2 {
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.45rem;
+  min-width: 0;
   min-height: 6rem;
   background: var(--panel);
   border: 1px solid var(--edge);
@@ -650,7 +614,7 @@ h2 {
 
 #lobby-seats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.6rem;
   margin: 0 0 0.75rem;
   padding: 0;
@@ -659,6 +623,7 @@ h2 {
 }
 
 #lobby-seats li {
+  min-width: 0;
   min-height: 4.4rem;
   padding: 0.7rem 0.8rem;
   background: var(--panel);
@@ -697,6 +662,7 @@ h2 {
 
 .seat-move {
   display: block;
+  max-width: 100%;
   margin-top: 0.4rem;
   padding: 0.25rem 0.4rem;
   border: 1px solid var(--edge);
@@ -730,15 +696,15 @@ h2 {
   gap: 0.75rem;
 }
 
-#lobby-bots[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+#room-controls {
+  margin: 0.75rem 0 0;
+  padding: 0 1rem;
 }
 
 /* The spectator's board: the seats around the table, public facts only. */
 .table-board {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.6rem;
   margin: 0;
   padding: 0;
@@ -749,6 +715,7 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-width: 0;
   min-height: 4.4rem;
   padding: 0.7rem 0.8rem;
   background: var(--panel);
@@ -897,16 +864,18 @@ h2 {
     padding-bottom: 0.75rem;
   }
 
+  .board-side #room-status,
+  .board-side #room-controls {
+    flex: none;
+    margin: 0.5rem 0;
+  }
+
   .board-side #room-story:not([hidden]) {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
     overflow: hidden;
-  }
-
-  .board-side #room-story h2 {
-    flex: none;
   }
 
   .board-side #room-feed {
@@ -985,6 +954,6 @@ h2 {
 
   #lobby-seats,
   .table-board {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
