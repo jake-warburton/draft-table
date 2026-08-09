@@ -378,7 +378,7 @@ test("the review pauses the table for a minute and shows the pile face up", asyn
   const lobby = await openLobby();
   await startDraft(lobby);
 
-  for (let commit = 0; commit < PACK_SIZE - 1; commit += 1) {
+  for (let commit = 0; commit < PACK_SIZE; commit += 1) {
     lobby.clock.now = lobby.storage.map.get("room").deadlineAt;
     await lobby.room.alarm();
   }
@@ -398,6 +398,61 @@ test("the review pauses the table for a minute and shows the pile face up", asyn
   const nextView = privateViews(lobby.guest).at(-1).payload;
   assert.equal(nextView.pack.cards.length, PACK_SIZE, "pack two is dealt fresh");
   assert.equal(nextView.pool, null, "and the pile is face down again");
+});
+
+test("the forced last card is a real five-second pick on the table, not a silent bank", async () => {
+  const lobby = await openLobby();
+  await startDraft(lobby);
+  // Burn thirteen judge deadlines; the fourteenth card of every pack remains in flight.
+  for (let commit = 0; commit < PACK_SIZE - 1; commit += 1) {
+    lobby.clock.now = lobby.storage.map.get("room").deadlineAt;
+    await lobby.room.alarm();
+  }
+
+  const window = lobby.storage.map.get("room");
+  assert.equal(window.phase, "picking", "the round is not over: the last card is on the table");
+  assert.equal(window.draft.pick, PACK_SIZE);
+  assert.equal(window.deadlineAt, lobby.clock.now + CONFIRMATION_SECONDS * 1000,
+    "the forced pick gets the five-second window, not a judge clock");
+  const view = privateViews(lobby.host).at(-1).payload;
+  assert.equal(view.pack.cards.length, 1, "one card, visibly there to click");
+
+  // Clicking it queues like any other pick, and the window is never extended by it.
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: PACK_SIZE, cardInstanceId: view.pack.cards[0].instanceId
+  }));
+  assert.equal(lobby.storage.map.get("room").deadlineAt, window.deadlineAt);
+
+  lobby.clock.now = window.deadlineAt;
+  await lobby.room.alarm();
+  const after = lobby.storage.map.get("room");
+  assert.equal(after.phase, "review", "the window closes the pack whether or not anyone clicked");
+  assert.ok(after.draft.pickedPools.every((pool) => pool.cards.length === PACK_SIZE),
+    "every card of the pack, the forced one included, reached a pool");
+});
+
+test("with timers off, the forced last card still gets its visible window", async () => {
+  const lobby = await openLobby({ timers: false });
+  await startDraft(lobby);
+  // Both drafters queue through the first thirteen picks; each pick commits instantly.
+  for (let pick = 1; pick < PACK_SIZE; pick += 1) {
+    for (const socket of [lobby.host, lobby.guest]) {
+      const view = privateViews(socket).at(-1).payload;
+      await lobby.room.webSocketMessage(socket, envelope("queue_pick", {
+        round: 1, pick, cardInstanceId: view.pack.cards[0].instanceId
+      }));
+    }
+  }
+
+  const window = lobby.storage.map.get("room");
+  assert.equal(window.draft.pick, PACK_SIZE);
+  assert.equal(window.deadlineAt, lobby.clock.now + CONFIRMATION_SECONDS * 1000,
+    "the one exception to a clockless room: the forced pick's visible window");
+
+  // Nobody clicks; the window alone commits the pack into the review.
+  lobby.clock.now = window.deadlineAt;
+  await lobby.room.alarm();
+  assert.equal(lobby.storage.map.get("room").phase, "review");
 });
 
 test("with timers off, the last pick needed commits the round there and then", async () => {

@@ -85,7 +85,11 @@ export const SUPERSEDED_CLOSE_CODE = 4000;
 /** A socket refused at the hello gate is closed with this code after its one error message. */
 export const REFUSED_CLOSE_CODE = 4001;
 
-/** The official judge schedule by visible pack size; the single last card is automatic. */
+/**
+ * The official judge schedule by visible pack size. The sole last card is not here: its pick is
+ * forced, so it gets the five-second confirmation window instead — timed or not — purely so
+ * every drafter can watch it happen.
+ */
 export const PICK_SECONDS: Readonly<Record<number, number>> = Object.freeze({
   14: 50, 13: 50, 12: 50, 11: 40, 10: 40, 9: 30, 8: 30, 7: 20, 6: 20, 5: 10, 4: 10, 3: 5, 2: 5
 });
@@ -1657,6 +1661,9 @@ export class RoomObject {
 
   /** The judge schedule for the draft's current visible pack size, or nothing with timers off. */
   private pickDeadlineFor(room: RoomSnapshot, draft: DraftState): number | null {
+    // The forced last card gets a visible five-second window even without timers, so a drafter
+    // can see it — and click it — before it joins their pool, instead of wondering where it went.
+    if (PACK_SIZE - (draft.pick - 1) === 1) return this.tools.now() + CONFIRMATION_SECONDS * 1000;
     if (!room.config.timers) return null;
     const seconds = PICK_SECONDS[PACK_SIZE - (draft.pick - 1)];
     return seconds === undefined ? null : this.tools.now() + seconds * 1000;

@@ -176,6 +176,7 @@ test("three rounds pass left, right, left and preserve each seat's chronological
   assert.equal(state.passDirection, "left");
   state = pickBarrier(state);
   state = pickBarrier(state);
+  state = pickBarrier(state);
   assert.equal(state.round, 2);
   assert.equal(state.pick, 1);
   assert.equal(state.passDirection, "right");
@@ -189,6 +190,7 @@ test("three rounds pass left, right, left and preserve each seat's chronological
       { id: "round-2-pack-0", atSeatId: "seat-2" },
     ]
   );
+  state = pickBarrier(state);
   state = pickBarrier(state);
   assert.equal(state.round, 3);
   assert.equal(state.passDirection, "left");
@@ -215,6 +217,7 @@ test("left and right rotations wrap correctly for odd and even seat counts", () 
     }
 
     state = pickBarrier(state);
+    state = pickBarrier(state);
     assert.equal(state.passDirection, "right");
     state = pickBarrier(state);
     for (let origin = 0; origin < seatCount; origin += 1) {
@@ -224,17 +227,36 @@ test("left and right rotations wrap correctly for odd and even seat counts", () 
   }
 });
 
-test("a sole final card is passed and assigned in the preceding atomic barrier", () => {
+test("a sole final card passes on and is a real pick, never banked silently", () => {
   let state = createDraft(makeSetup({ cardsPerRound: [2, 2, 1] }));
   state = pickBarrier(state);
 
+  // The first barrier leaves one card per pack; the round is not over — the packs pass and
+  // the forced last choice is its own pick, one every drafter can watch happen.
+  assert.equal(state.round, 1);
+  assert.equal(state.pick, 2);
+  assert.deepEqual(state.pickedPools.map(({ cards }) => cards.map(({ instanceId }) => instanceId)), [
+    ["r1-p0-c0"],
+    ["r1-p1-c0"],
+  ]);
+  assert.equal(state.totalPicks, 2);
+  assert.deepEqual(state.packsInFlight.map(({ atSeatId, cards }) => [atSeatId, cards.length]), [
+    ["seat-0", 1],
+    ["seat-1", 1],
+  ]);
+  assert.deepEqual(state.legalChoices.map(({ cards }) => cards[0].instanceId), [
+    "r1-p1-c1",
+    "r1-p0-c1",
+  ], "the leftover card arrives passed like any other pack");
+
+  state = pickBarrier(state);
   assert.equal(state.round, 2);
   assert.equal(state.pick, 1);
   assert.equal(state.passDirection, "right");
   assert.deepEqual(state.pickedPools.map(({ cards }) => cards.map(({ instanceId }) => instanceId)), [
     ["r1-p0-c0", "r1-p1-c1"],
     ["r1-p1-c0", "r1-p0-c1"],
-  ]);
+  ], "the pools end exactly as before — the last card just took a visible pick to get there");
   assert.equal(state.totalPicks, 4);
   assert.deepEqual(state.packsInFlight.map(({ id }) => id), [
     "round-2-pack-0",

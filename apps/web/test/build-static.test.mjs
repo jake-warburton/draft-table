@@ -240,7 +240,7 @@ test("a stale card activation from a superseded pack cannot draft twice", (t) =>
 test("a finished pack pauses the table for review before the next one is dealt", (t) => {
   const nodes = openBuiltClient(t);
   const chosen = nodes.pack.children[0];
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
 
   assert.equal(nodes.pack.children.length, 0, "the next pack waits behind the review");
   assert.equal(nodes["drafting-heading"].hidden, true);
@@ -250,7 +250,7 @@ test("a finished pack pauses the table for review before the next one is dealt",
   assert.equal(nodes.continue.focused, true, "keyboard flow lands on the one primary action");
   assert.equal(nodes.continue.textContent, "Continue to pack 2");
   assert.equal(nodes.status.textContent, "Pack 1 drafted. Review your pool. Pack 2 passes to the right.");
-  assert.equal(nodes["pool-count"].textContent, "14", "thirteen choices plus the last card, which commits itself");
+  assert.equal(nodes["pool-count"].textContent, "14", "fourteen picks — the forced last card is a real pick too");
   assert.equal(pooledCards(nodes.pool).length, 14, "the pile turns face up for the review");
   assert.ok(pooledCards(nodes.pool).some((item) => item.textContent === chosen.textContent),
     "the first card taken is in the face-up pile");
@@ -260,7 +260,7 @@ test("a finished pack pauses the table for review before the next one is dealt",
 
 test("continuing deals the next pack and turns the pile face down again", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
   nodes.continue.onclick();
 
   assert.equal(nodes["review-heading"].hidden, true);
@@ -279,20 +279,20 @@ test("continuing deals the next pack and turns the pile face down again", (t) =>
 
 test("the second review names pack two and the last pack ends without one", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 26);
+  draftCards(nodes, 28);
 
   assert.equal(nodes["review-pack"].textContent, "2");
   assert.equal(nodes.continue.textContent, "Continue to pack 3");
   assert.equal(nodes.status.textContent, "Pack 2 drafted. Review your pool. Pack 3 passes to the left.");
 
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
   assert.equal(nodes.continue.hidden, true, "the finished draft reviews itself; there is no pack 4");
   assert.equal(nodes["review-heading"].hidden, true);
 });
 
 test("restarting during a review clears it and deals a fresh face-down draft", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
   nodes.restart.onclick();
 
   assert.equal(nodes.continue.hidden, true);
@@ -310,7 +310,7 @@ test("restarting during a review clears it and deals a fresh face-down draft", (
 test("the built client can play a whole three-round draft to forty-two cards", (t) => {
   const nodes = openBuiltClient(t);
 
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
   assert.equal(pooledCards(nodes.pool).length, 42, "the finished pile is face up");
   assert.equal(nodes.pack.children.length, 0);
   assert.match(nodes.status.textContent, /Draft complete\. You drafted 42 cards\./);
@@ -341,7 +341,7 @@ const pressed = (nodes) => nodes["pool-grouping"].children
 
 test("the pool offers every grouping and starts ungrouped in collector order", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
 
   assert.deepEqual(
     nodes["pool-grouping"].children.map((control) => control.textContent),
@@ -357,7 +357,7 @@ test("the pool offers every grouping and starts ungrouped in collector order", (
 
 test("choosing a grouping regroups the same pool rather than changing it", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
   const before = pooledCards(nodes.pool).map((item) => item.textContent).sort();
 
   for (const label of ["Class", "Colour", "Type"]) {
@@ -381,9 +381,9 @@ test("choosing a grouping regroups the same pool rather than changing it", (t) =
 
 test("a grouped pool survives drafting more cards into it", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
   nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
 
   assert.deepEqual(pressed(nodes), ["Type"], "the chosen grouping is kept across packs");
   assert.equal(pooledCards(nodes.pool).length, 28);
@@ -391,7 +391,7 @@ test("a grouped pool survives drafting more cards into it", (t) => {
 
 test("drafted cards show their own art in the pool as well as in the pack", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 13);
+  draftCards(nodes, 14);
 
   for (const item of pooledCards(nodes.pool)) {
     const art = item.children.find((child) => child.tag === "img");
@@ -411,13 +411,13 @@ test("the Fabrary hand-off stays hidden until there is a finished pool to hand o
   draftCards(nodes, 20);
   assert.equal(nodes.export.hidden, true, "a part-drafted pool is not a finished one");
 
-  draftCards(nodes, 19);
+  draftCards(nodes, 22);
   assert.equal(nodes.export.hidden, false);
 });
 
 test("the finished export carries all forty-two drafted copies", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
 
   const link = new URL(nodes["export-link"].attributes.href);
   assert.equal(link.origin, FABRARY_ORIGIN);
@@ -435,7 +435,7 @@ test("the finished export carries all forty-two drafted copies", (t) => {
 test("dealing a new draft withdraws the previous export", (t) => {
   const nodes = openBuiltClient(t);
   nodes.restart.onclick();
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
   assert.equal(nodes.export.hidden, false);
 
   nodes.restart.onclick();
@@ -444,7 +444,7 @@ test("dealing a new draft withdraws the previous export", (t) => {
 
 test("copying the list reports what happened either way", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
 
   nodes["export-copy"].onclick();
   return Promise.resolve().then(() => {
@@ -718,7 +718,7 @@ test("dealing a solo draft turns the page to the table, away from the door", (t)
 test("a finished draft turns the page to the results, away from the table", (t) => {
   const nodes = openBuiltClient(t);
   nodes.restart.onclick();
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
 
   assert.equal(nodes["pack-section"].hidden, true, "the table's part is done");
   assert.equal(nodes["pool-section"].hidden, false, "the pool is the result");
@@ -1141,7 +1141,7 @@ test("the board names a bot seat as a bot and marks its picks", async (t) => {
 
 test("a face-up pool card marks out at a press and the heading counts what is usable", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
   assert.equal(nodes["pool-count"].textContent, "42");
 
   const [first, second] = pooledCards(nodes.pool);
@@ -1160,7 +1160,7 @@ test("a face-up pool card marks out at a press and the heading counts what is us
 
 test("marks survive regrouping but never a fresh deal", (t) => {
   const nodes = openBuiltClient(t);
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
   pooledCards(nodes.pool)[0].onclick();
   assert.equal(nodes["pool-count"].textContent, "41 of 42 usable");
 
@@ -1171,6 +1171,6 @@ test("marks survive regrouping but never a fresh deal", (t) => {
   assert.equal(pooledCards(nodes.pool).filter((card) => card.className === "pool-card unusable").length, 1);
 
   nodes.restart.onclick();
-  draftCards(nodes, 39);
+  draftCards(nodes, 42);
   assert.equal(nodes["pool-count"].textContent, "42", "a fresh draft starts with every card usable");
 });
