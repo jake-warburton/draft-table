@@ -38,6 +38,8 @@ class Element {
     this.hidden = false;
     this.value = "";
     this.selected = false;
+    // The CSSOM surface the floating preview positions itself through.
+    this.style = {};
   }
   select() { this.selected = true; }
   get textContent() { return this.text + this.children.map((child) => child.textContent).join(""); }
@@ -68,7 +70,7 @@ const openBuiltClient = (t, options = {}) => {
     "join-password", "join-room", "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators",
     "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar",
     "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "play-again",
-    "room-story", "room-feed"];
+    "room-story", "room-feed", "card-preview"];
   const nodes = Object.fromEntries(ids.map((id) => [id, new Element("div")]));
   const previousDocument = globalThis.document;
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -348,6 +350,39 @@ const draftCards = (nodes, count) => {
     nodes.pack.firstChild.onclick();
   }
 };
+
+test("hovering a covered pool card lifts the whole card into a preview by the cursor", (t) => {
+  const nodes = openBuiltClient(t);
+  nodes.restart.onclick();
+  draftCards(nodes, 14);
+
+  const preview = nodes["card-preview"];
+  // The shell ships the preview with the hidden attribute; the stub starts everything visible.
+  preview.hidden = true;
+  const [card] = pooledCards(nodes.pool);
+  const art = card.children.find((child) => child.tag === "img");
+
+  card.onmouseenter({ clientX: 100, clientY: 60 });
+  assert.equal(preview.hidden, false, "the preview appears with the pointer");
+  const shown = preview.children.find((child) => child.tag === "img");
+  assert.equal(shown.attributes.src, art.attributes.src, "the preview shows this exact card's own art");
+  assert.equal(preview.style.left, "116px", "beside the cursor");
+  assert.equal(preview.style.top, "76px", "and just below it");
+
+  card.onmousemove({ clientX: 300, clientY: 200 });
+  assert.equal(preview.style.left, "316px", "the preview follows the pointer");
+  assert.equal(preview.children.find((child) => child.tag === "img"), shown,
+    "following the pointer repositions; it does not rebuild the card");
+
+  card.onmouseleave();
+  assert.equal(preview.hidden, true, "the preview leaves with the pointer");
+  assert.equal(preview.children.length, 0, "and takes the borrowed art with it");
+
+  card.onfocus();
+  assert.equal(preview.hidden, false, "keyboard focus earns the same preview");
+  card.onblur();
+  assert.equal(preview.hidden, true);
+});
 
 const pressed = (nodes) => nodes["pool-grouping"].children
   .filter((control) => control.attributes["aria-pressed"] === "true")

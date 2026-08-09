@@ -82,6 +82,56 @@ export const clearUnusableMarks = (): void => { unusable.clear(); };
 export const usableIn = (cards: readonly DraftCard[]): number =>
   cards.filter((card) => !unusable.has(card.instanceId)).length;
 
+/**
+ * The floating card preview. A pool pile shows only a strip of each card, so pointing at or
+ * focusing a pool card shows the whole card beside the cursor. One page-level element serves
+ * every pile; it never catches the pointer, so it cannot steal the hover it follows, and it
+ * repeats only what the strip already shows, so assistive tech is told to skip it.
+ */
+const PREVIEW_MARGIN_PX = 16;
+
+let previewing: string | null = null;
+
+const placePreview = (element: HTMLElement, clientX: number, clientY: number): void => {
+  const width = element.offsetWidth || 0;
+  const height = element.offsetHeight || 0;
+  const viewWidth = globalThis.innerWidth ?? Number.POSITIVE_INFINITY;
+  const viewHeight = globalThis.innerHeight ?? Number.POSITIVE_INFINITY;
+  // Beside and below the pointer, flipped or clamped when the window's edge is closer than
+  // the card. Positions land through the CSSOM: the policy forbids style attributes.
+  let left = clientX + PREVIEW_MARGIN_PX;
+  if (left + width + PREVIEW_MARGIN_PX > viewWidth) {
+    left = Math.max(PREVIEW_MARGIN_PX, clientX - width - PREVIEW_MARGIN_PX);
+  }
+  let top = clientY + PREVIEW_MARGIN_PX;
+  if (top + height + PREVIEW_MARGIN_PX > viewHeight) {
+    top = Math.max(PREVIEW_MARGIN_PX, viewHeight - height - PREVIEW_MARGIN_PX);
+  }
+  element.style.left = `${left}px`;
+  element.style.top = `${top}px`;
+};
+
+const showPreview = (card: DraftCard, clientX: number, clientY: number): void => {
+  const element = document.querySelector("#card-preview") as HTMLElement | null;
+  if (element === null) return;
+  if (previewing !== card.instanceId) {
+    const art = cardArt(card.cardId);
+    if (art === null) return;
+    element.replaceChildren(art);
+    previewing = card.instanceId;
+  }
+  element.hidden = false;
+  placePreview(element, clientX, clientY);
+};
+
+const hidePreview = (): void => {
+  const element = document.querySelector("#card-preview") as HTMLElement | null;
+  if (element === null) return;
+  element.hidden = true;
+  element.replaceChildren();
+  previewing = null;
+};
+
 export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElement => {
   const item = document.createElement("li");
   const marked = (): boolean => unusable.has(card.instanceId);
@@ -105,6 +155,16 @@ export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElem
     event.preventDefault();
     toggle();
   };
+  // The pile hides most of every card; pointing at one (or focusing it) reveals the whole
+  // card in the floating preview, which follows the cursor and leaves with it.
+  item.onmouseenter = (event: MouseEvent) => { showPreview(card, event.clientX, event.clientY); };
+  item.onmousemove = (event: MouseEvent) => { showPreview(card, event.clientX, event.clientY); };
+  item.onmouseleave = hidePreview;
+  item.onfocus = () => {
+    const rect = typeof item.getBoundingClientRect === "function" ? item.getBoundingClientRect() : null;
+    showPreview(card, rect?.right ?? PREVIEW_MARGIN_PX, rect?.top ?? PREVIEW_MARGIN_PX);
+  };
+  item.onblur = hidePreview;
   return withArt(item, card);
 };
 

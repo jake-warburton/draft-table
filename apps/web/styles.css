@@ -562,6 +562,23 @@ h2 {
   white-space: normal;
 }
 
+/* The floating preview: the whole card a pool strip is hiding. It follows the pointer near
+   the cursor and never catches it, so the hover underneath is never disturbed. */
+#card-preview {
+  position: fixed;
+  z-index: 40;
+  width: min(20rem, 42vw);
+  pointer-events: none;
+}
+
+#card-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.65rem;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.55);
+}
+
 /* ---------- The Fabrary hand-off. ---------- */
 
 #export-list {
