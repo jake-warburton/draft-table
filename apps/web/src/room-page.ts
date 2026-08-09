@@ -78,6 +78,9 @@ interface RoomPageState {
 /** The story box holds this many lines at most, the same bound the server keeps. */
 const MAX_FEED_LINES = 100;
 
+const readPassword = (value: string): string | null =>
+  readTypedCode(value) ?? (value === "" ? null : value);
+
 /**
  * Every story line in plain words. The box is a log, not a chat: nobody types into it, and a
  * line never carries anything the lobby list does not already show.
@@ -179,7 +182,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
    * per room, not per render, so copying is never interrupted.
    */
   const renderShare = (code: string, password: string | null): void => {
-    const link = `${location.protocol}//${location.host}/?join=${code}${password === null ? "" : `#key=${password}`}`;
+    const link = `${location.protocol}//${location.host}/?join=${code}${password === null ? "" : `#key=${encodeURIComponent(password)}`}`;
     const address = document.createElement("input") as HTMLInputElement;
     address.setAttribute("readonly", "");
     address.setAttribute("aria-label", "Invite link");
@@ -861,7 +864,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     // A password read off the host's screen forgives spelling the way a code does; anything
     // that is not code-shaped passes through untouched for a room keyed some other way.
     const typedPassword = (el("#join-password") as HTMLInputElement).value;
-    const password = readTypedCode(typedPassword) ?? (typedPassword === "" ? null : typedPassword);
+    const password = readPassword(typedPassword);
     enterRoom(code, {
       ...(name === "" ? {} : { name }),
       ...(password === null ? {} : { password })
@@ -885,13 +888,12 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     endRoom("Left the room.");
   };
 
-  // An invite link opens on the door with the join form already filled in. Whatever the link
-  // carried is read the same forgiving way as typed codes, and a link that does not hold a
-  // real code or a code-shaped password changes nothing - its text is never echoed anywhere.
+  // An invite link opens on the door with the join form already filled in. Its key follows the
+  // same code-or-literal rule as the join field, while an invalid room code changes nothing.
   const invited = readTypedCode(new URLSearchParams(globalThis.location?.search ?? "").get("join") ?? "");
   if (invited !== null) {
     (el("#join-code") as HTMLInputElement).value = invited;
-    const invitedKey = readTypedCode(
+    const invitedKey = readPassword(
       new URLSearchParams((globalThis.location?.hash ?? "").replace(/^#/u, "")).get("key") ?? "");
     if (invitedKey !== null) (el("#join-password") as HTMLInputElement).value = invitedKey;
     roomStatus.textContent = `You are invited to room ${invited}.`;

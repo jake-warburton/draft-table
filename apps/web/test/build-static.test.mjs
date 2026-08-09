@@ -964,13 +964,36 @@ test("a rejected invite-link password preserves the door and reports an incorrec
   assert.equal(nodes["room-status"].textContent, "Incorrect password.");
 });
 
-test("a link key that is not code-shaped fills nothing and is never echoed", (t) => {
-  const { nodes } = openRoomWorld(t, { location: { search: "?join=a1b2-c3d4", hash: "#key=UUUUUUUU" } });
+test("an arbitrary password survives the invite link and the returning hello byte for byte", async (t) => {
+  const password = "open sesame & hash# equals= percent%";
+  let invite = "";
 
-  assert.equal(nodes["join-code"].value, "A1B2C3D4", "the good code still lands");
-  assert.equal(nodes["join-password"].value, "", "the bad key does not");
-  assert.ok(!JSON.stringify(Object.values(nodes).map((node) => node.textContent ?? "")).includes("UUUUUUUU"),
-    "the rejected text appears nowhere on the page");
+  await t.test("link", (inner) => {
+    const { nodes, world } = openRoomWorld(inner);
+    nodes["join-code"].value = "A1B2C3D4";
+    nodes["join-password"].value = password;
+    nodes["join-form"].onsubmit({ preventDefault: () => {} });
+    world.sockets[0].onopen();
+
+    assert.equal(world.sockets[0].sent[0].payload.password, password);
+    invite = nodes["room-share"].children[0].value;
+    assert.equal(invite,
+      "https://draft.test/?join=A1B2C3D4#key=open%20sesame%20%26%20hash%23%20equals%3D%20percent%25");
+  });
+
+  await t.test("return", (inner) => {
+    const url = new URL(invite);
+    const { nodes, world } = openRoomWorld(inner, {
+      location: { search: url.search, hash: url.hash }
+    });
+
+    assert.equal(nodes["join-password"].value, password);
+    assert.ok(!JSON.stringify(Object.values(nodes).map((node) => node.textContent ?? "")).includes(password),
+      "the password remains an inert input value");
+    nodes["join-form"].onsubmit({ preventDefault: () => {} });
+    world.sockets[0].onopen();
+    assert.equal(world.sockets[0].sent[0].payload.password, password);
+  });
 });
 
 test("a link that does not hold a real code changes nothing and is never echoed", (t) => {
