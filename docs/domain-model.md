@@ -198,7 +198,7 @@ Client countdowns are derived views. Only the server transitions on deadline.
 Discriminated conceptual states:
 
 - `lobby`
-- `picking` (pack 1–3, remaining 14–2; one card is automatic)
+- `picking` (pack 1–3, remaining 14–1; every card requires a pick)
 - `review` (after packs 1 and 2)
 - `completed`
 - `closed`
@@ -219,7 +219,7 @@ No arbitrary text, chat, pick event, or queued card identity. Retain a bounded c
 
 `createDraft` returns an immutable, serializable `DraftState` containing stable seat/presence records, current round/pick/L-R-L direction, in-flight and unopened packs, provisional picks, canonical pending seats, chronological pools, connected occupants' legal choices, and committed-pick count. Every action binds the current round and pick; picks additionally bind occupant, seat, pack, and card instance, while timeout fallback intents bind their current packs. `DraftRuleError` rejection leaves the input unchanged.
 
-`pickCard` queues or replaces a provisional choice without removing or revealing a card; replaying the same choice returns the same state. `revealBarrier` requires one valid choice per seat, then atomically clears the barrier, moves one card per seat, passes the packs, and advances. When one card remains after that commit, the same transition passes and automatically awards the final card without another pick interval. Round exhaustion opens the next round, and round three exhaustion yields a terminal state with no packs, choices, pending seats, or unopened rounds. Left passes index `i` to `i + 1`, right to `i - 1`, modulo seat count.
+`pickCard` queues or replaces a provisional choice without removing or revealing a card; replaying the same choice returns the same state. `revealBarrier` requires one valid choice per seat, then atomically clears the barrier, moves one card per seat, passes every non-empty pack, and advances. A sole remaining card passes to the next seat and requires an ordinary fourteenth pick; committing that final barrier exhausts the round. Round exhaustion opens the next round, and round three exhaustion yields a terminal state with no packs, choices, pending seats, or unopened rounds. Left passes index `i` to `i + 1`, right to `i - 1`, modulo seat count.
 
 Disconnect/reconnect preserves occupancy and queued choice. Vacancy atomically clears both occupant and provisional choice; replacement inherits the stable seat, pack, pool, and future packs but never the old choice. Vacant and disconnected seats remain in the pass ring and receive timeout fallback. `resolveTimeout` first validates exact fallback coverage for every and only unqueued seat, consuming zero entropy on any invalid batch, then preserves queued choices and uses unbiased rejection sampling over the caller's local `nextUint32()` source for missing choices. Malformed uint32 samples reject the transition. The package never creates, seeds, stores, or imports that source. Bots receive only current phase metadata and their abstract local pack; the deterministic first-card policy and replaceable policies queue through ordinary pick validation, reject invalid policy output, and never commit the barrier. Public lifecycle and bot entry points are `disconnectSeat`, `reconnectSeat`, `vacateSeat`, `fillSeat`, `runPendingBots`, and `firstCardBotPolicy`. Adapter authentication, clocks/deadlines, unopened-pack secrecy, role projection, persistence, and entropy custody remain integration responsibilities.
 
