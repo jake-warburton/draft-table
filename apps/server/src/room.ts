@@ -848,6 +848,7 @@ export class RoomObject {
     let botNumber = 1;
     for (let position = 0; position < LOBBY_SEAT_COUNT; position += 1) {
       if (occupied.has(position)) continue;
+      if (room.participants.length + additions.length >= MAX_PARTICIPANTS) break;
       while (usedNames.has(`Bot ${botNumber}`)) botNumber += 1;
       const name = `Bot ${botNumber}`;
       usedNames.add(name);

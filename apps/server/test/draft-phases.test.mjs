@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   COMPLETED_ROOM_TTL_MS,
   CONFIRMATION_SECONDS,
+  MAX_PARTICIPANTS,
   PICK_SECONDS,
   REVIEW_SECONDS,
   RoomObject
@@ -519,6 +520,51 @@ test("the host fills the empty seats with named bots and drafts a full pod", asy
 
   const view = privateViews(host).at(-1);
   assert.equal(view.payload.pack.cards.length, 14, "the human's pack is untouched by bot queues");
+});
+
+test("filling bots respects the participant cap in crowded lobbies", async () => {
+  const prepareCrowdedLobby = async (participantCount) => {
+    const context = makeRoom();
+    const created = await (await initialize(context.room, {})).json();
+    const { socket: host } = await connect(context);
+    await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+    for (let index = 1; index < participantCount; index += 1) {
+      const { socket } = await connect(context);
+      await context.room.webSocketMessage(socket, envelope("hello", {}));
+    }
+    return { ...context, host };
+  };
+
+  const full = await prepareCrowdedLobby(MAX_PARTICIPANTS);
+  const fullBefore = full.storage.map.get("room");
+  const lastSeated = fullBefore.participants.find((entry) => entry.seat === 7);
+  await full.room.webSocketMessage(full.host, envelope("move_participant", {
+    participantId: lastSeated.id, destination: "spectators"
+  }));
+  const fullVersion = full.storage.map.get("room").stateVersion;
+  await full.room.webSocketMessage(full.host, envelope("fill_bots", {}));
+  const fullAfter = full.storage.map.get("room");
+  assert.equal(fullAfter.participants.length, MAX_PARTICIPANTS);
+  assert.equal(fullAfter.participants.filter((entry) => entry.bot === true).length, 0,
+    "a full lobby gains no bots even when it has an empty seat");
+  assert.equal(fullAfter.stateVersion, fullVersion, "a capped fill is an acknowledged no-op");
+  assert.equal(frames(full.host, "ack").at(-1).payload.applied, true);
+
+  const partial = await prepareCrowdedLobby(MAX_PARTICIPANTS - 2);
+  const seatedToRail = partial.storage.map.get("room").participants
+    .filter((entry) => entry.seat !== null && entry.seat >= 2);
+  for (const participant of seatedToRail) {
+    await partial.room.webSocketMessage(partial.host, envelope("move_participant", {
+      participantId: participant.id, destination: "spectators"
+    }));
+  }
+  await partial.room.webSocketMessage(partial.host, envelope("fill_bots", {}));
+  const partialAfter = partial.storage.map.get("room");
+  const bots = partialAfter.participants.filter((entry) => entry.bot === true);
+  assert.equal(partialAfter.participants.length, MAX_PARTICIPANTS,
+    "bot fill stops when the participant cap is reached");
+  assert.deepEqual(bots.map((entry) => entry.seat), [2, 3],
+    "only the first empty seats are filled up to the remaining capacity");
 });
 
 test("a bot can be moved and removed like anyone, but never sent to the rail", async () => {
