@@ -510,7 +510,7 @@ test("a solo export keeps its finish name across renders and resets it for a fre
   nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
   assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
     "regrouping the same result does not rename it");
-  assert.match(nodes["export-list"].value, `Name: ${finishedName}`);
+  assert.ok(nodes["export-list"].value.includes(`Name: ${finishedName}`));
 
   nodes.restart.onclick();
   assert.equal(nodes.export.hidden, true, "a finished pool must not outlive the draft that made it");
@@ -885,7 +885,7 @@ test("a completed room keeps its finish name across results renders", async (t) 
   nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
   assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
     "regrouping the same room result does not rename it");
-  assert.match(nodes["export-list"].value, `Name: ${finishedName}`);
+  assert.ok(nodes["export-list"].value.includes(`Name: ${finishedName}`));
 });
 
 test("a live room offers its invite link - the page's own address with the password aboard", async (t) => {

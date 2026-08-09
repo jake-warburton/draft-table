@@ -311,11 +311,11 @@ The page is three screens, not one long scroll. The door offers the create and j
 
 ## Reading your drafted pool
 
-The pool starts in collector order and can be regrouped without changing it. Once it is face up, any card can be pressed to mark it out - it drops to half strength, a second press brings it back, and the heading counts what is still usable; the marks are yours alone, keyed to the physical copy, and clear with the next draft. Buttons offer **Set number**, **Class**, **Colour**, and **Type**; cards stay in collector order inside every group, empty groups are left out, and each heading carries its own count.
+The pool starts in collector order and can be regrouped without changing it. Once it is face up, any card can be pressed to mark it out - it drops to half strength, a second press brings it back, and the heading counts what is still usable; the marks are yours alone, keyed to the physical copy, and clear with the next draft. Buttons offer **Set number**, **Class**, **Colour**, and **Type**. The set-number view deals its one collector-ordered run as evenly as possible down five side-by-side piles, then continues at the top of the next pile. Other views keep collector order inside each labelled group, omit empty groups, and show each group's count.
 
 Grouping is presentation only - `apps/web/src/pool.ts` is pure, never drops or duplicates a card, and a test proves every grouping returns the same pool it was given. Class grouping names its class-less bucket **No class** rather than inventing one: 60 of the 209 identities carry the Lightning talent and no class of their own.
 
-The table lays the pack out five cards to a row, so a fresh fourteen-card pack reads as three rows of five, five, and four. Drafted cards stack into one pile per group: every card but the newest shows only its top tenth, so the pile reads as a run of name bars, and the newest card sits on top of the pile in full. A card whose art fails keeps its place in the pile and shows its name as text instead.
+The table lays the pack out five cards to a row, so a fresh fourteen-card pack reads as three rows of five, five, and four. Drafted cards stack into piles: every card but the newest shows only its top tenth, so each pile reads as a run of name bars, and its newest card sits on top in full. Hovering a pool card, or focusing it from the keyboard, floats its full art beside the pointer or control without adding anything to the accessibility tree. A card whose art fails keeps its place in the pile and shows its name as text instead.
 
 While you are picking, the pile is face down: the pool region shows a **deck of drawn card backs, one per drafted card**, each stepped a couple of pixels so the pile visibly thickens pick by pick - and the cards themselves are genuinely absent rather than hidden with styling; the deck is a count made physical, carrying no card data. The official card back is not served by the one origin the page may load images from, so the backs are drawn, not fetched. The count in the heading stays honest, and in a room it is derived from the public pick number. When a pack runs out, the table pauses for a **pack review** under a *Pack 1 review* or *Pack 2 review* heading: the pile turns face up, the next pass direction is announced, and the next pack waits until you continue. The finished draft turns the pile face up for good. The one-minute review timer in the UX notes needs a server to hold every seat to the same clock, so it waits for multiplayer rooms.
 
@@ -324,9 +324,11 @@ While you are picking, the pile is face down: the pool region shows a **deck of 
 When the draft finishes, the page offers two ways into [Fabrary](https://fabrary.net):
 
 - **A pre-filled import link** - `https://fabrary.net/decks?tab=import&format=Draft&name=…&cards=…`, carrying one collector identifier per physical copy.
-- **A copyable text list** in the form Fabrary's own import tab already parses, plus a plain link to that tab.
+- **A copyable text list** in the form Fabrary's own import tab already parses.
 
-The fallback is not optional. Fabrary's import query is public client behaviour rather than a documented API, and a signed-out visitor is shown a sign-in wall rather than the import form, so the copyable list is the path that always works. DT-7 in [risks and decisions](docs/risks-and-decisions.md) owns that boundary.
+Both outputs use a name stamped with the draft's finish time in the drafter's local clock, such as `Draft Table 2026-08-09 21:47`. The padded date and time keep names sortable.
+
+The fallback is not optional. Fabrary's import query is public client behaviour rather than a documented API, and a signed-out visitor is shown a sign-in wall rather than the import form, so the copyable list is the path that always works. The results section deliberately keeps only the pre-filled link, list, and copy control; its accessible name remains **Take your pool to Fabrary**. DT-7 in [risks and decisions](docs/risks-and-decisions.md) owns that boundary.
 
 Draft Table never signs you in, never chooses your hero, never creates a deck on your behalf, and never calls Fabrary's private authenticated endpoints. `apps/web/src/fabrary.ts` is pure: it builds a link and a string, and opens no connection. Normal and Rainbow Foil copies of one card collapse to a single counted entry, because deckbuilding treats them alike.
 

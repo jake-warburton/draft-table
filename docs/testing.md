@@ -67,7 +67,7 @@ Additional future test layers (tool choice finalized when each layer is introduc
 | Lifecycle | Explicit all-left immediate delete; completion + exactly one hour; all-disconnected lobby +30 minutes; all-disconnected paused started draft or all-disconnected timer-off started draft waiting with no connected drafter +24 hours; successful reconnect resets generation/full grace; active timed draft unaffected; boundary/late-alarm idempotency. |
 | Protocol validation | Unknown version/type/field policy, oversized payload, invalid Unicode/control names, non-finite/bounds, role/phase errors, stable safe codes. |
 | Command dedupe | Duplicate ID same ack/no mutation; bounded eviction; ID scoped participant; stale version returns resync-safe response. |
-| Export | Deep link URL-encodes name/IDs, collapses treatments, includes `Draft`; below URL cap fixture; text parser form exact; no room/password/identity leakage. |
+| Export | Deep link URL-encodes finish-time name/IDs, collapses treatments, includes `Draft`; padded local `YYYY-MM-DD HH:mm` name is shared with the exact text-list form and remains stable across result renders; no room/password/identity leakage. |
 
 ## Implemented-package contracts
 

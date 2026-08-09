@@ -74,10 +74,7 @@ Display a persistent `Spectating` role label and a labelled player selector. Cha
 
 ### 7. Completion
 
-Show pool summary and two clear actions:
-
-1. `Create in Fabrary`-open the pre-populated import URL [FABR-1][FABR-2]. Explain briefly that sign-in and hero selection may be required.
-2. `Copy Fabrary list`-always available. On success announce `List copied`; on denial reveal a selected text area and `Open Fabrary import`.
+Show the pool and a results section accessibly named `Take your pool to Fabrary`, but no visible section heading or explanatory paragraphs. Keep only the pre-filled import button, the selectable copyable list, and its copy control [FABR-1][FABR-2]. Both export forms carry the same padded local finish-time name, for example `Draft Table 2026-08-09 21:47`. On copy success announce `Copied`; on denial select the list and tell the drafter to copy it manually.
 
 Show room expiry as `Available until <local time>` and announce terminal closure.
 
@@ -88,7 +85,7 @@ Show room expiry as `Available until <local time>` and announce terminal closure
 - Rainbow Foil uses a restrained, consistent CSS art treatment that does not reduce text/image contrast, plus a foil/spark icon next to the card name and the visible text/accessible name `Rainbow Foil`.
 - Connection uses icon + text (`Connected`, `Disconnected`), queue uses icon + text, and pass direction uses an arrow + `Left`/`Right`.
 - Minimum touch targets 44×44 CSS pixels where practical; cards may be larger.
-- Avoid hover-only information and horizontal page scroll. Card grids may use contained, labelled horizontal scrolling on small phones only as a secondary adaptation.
+- Avoid hover-only information and horizontal page scroll. A pool card's full-art preview appears on both pointer hover and keyboard focus, uses one pointer-transparent `aria-hidden` page overlay, and flips or clamps at window edges. Card grids may use contained, labelled horizontal scrolling on small phones only as a secondary adaptation.
 
 ## Responsive behavior
 
