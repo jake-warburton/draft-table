@@ -10,7 +10,7 @@
 import { createRoomCode } from "@draft-table/contracts";
 import type { DraftCard } from "@draft-table/draft";
 
-import { FABRARY_IMPORT_URL, fabraryEntries, fabraryImportLink, fabraryTextList } from "./fabrary.ts";
+import { FABRARY_IMPORT_URL, fabraryDeckName, fabraryEntries, fabraryImportLink, fabraryTextList } from "./fabrary.ts";
 import { POOL_GROUPINGS, groupPool, type PoolGrouping } from "./pool.ts";
 import { remainingMs, type ServerFrame } from "./protocol.ts";
 import { RoomClient, type DriverSocket, type DriverStatus } from "./room-client.ts";
@@ -478,8 +478,10 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     exportRegion.hidden = !complete || pool === null;
     if (complete && pool !== null) {
       const entries = fabraryEntries(pool, identities);
-      exportList.value = fabraryTextList(entries);
-      exportLink.setAttribute("href", fabraryImportLink(entries) ?? FABRARY_IMPORT_URL);
+      // The name carries the moment the draft finished, from this drafter's own clock.
+      const deckName = fabraryDeckName(new Date());
+      exportList.value = fabraryTextList(entries, deckName);
+      exportLink.setAttribute("href", fabraryImportLink(entries, deckName) ?? FABRARY_IMPORT_URL);
     }
   };
 

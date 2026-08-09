@@ -1,5 +1,5 @@
 import { OMENS_SET_SNAPSHOT } from "./cards.ts";
-import { FABRARY_IMPORT_URL, fabraryEntries, fabraryImportLink, fabraryTextList } from "./fabrary.ts";
+import { FABRARY_IMPORT_URL, fabraryDeckName, fabraryEntries, fabraryImportLink, fabraryTextList } from "./fabrary.ts";
 import { POOL_GROUPINGS, groupPool, type PoolGrouping } from "./pool.ts";
 import { DEFAULT_SEAT_COUNT, chooseCard, createTable, viewTable } from "./table.ts";
 import { cardControl, clearUnusableMarks, faceDownDeck, identities, poolGroup, usableIn } from "./table-render.ts";
@@ -136,8 +136,10 @@ const renderExport = (complete: boolean, pool: readonly DraftCard[]): void => {
   exportStatus.textContent = "";
   if (!complete) return;
   const entries = fabraryEntries(pool, identities);
-  exportList.value = fabraryTextList(entries);
-  exportLink.setAttribute("href", fabraryImportLink(entries) ?? FABRARY_IMPORT_URL);
+  // The name carries the moment the draft finished; the browser's clock is the caller's to give.
+  const deckName = fabraryDeckName(new Date());
+  exportList.value = fabraryTextList(entries, deckName);
+  exportLink.setAttribute("href", fabraryImportLink(entries, deckName) ?? FABRARY_IMPORT_URL);
 };
 
 /** Copying is a convenience; the list stays selectable so a refusal never strands the drafter. */

@@ -14,7 +14,18 @@ import type { DraftCard } from "@draft-table/draft";
 
 export const FABRARY_IMPORT_ORIGIN = "https://fabrary.net";
 export const FABRARY_IMPORT_URL = `${FABRARY_IMPORT_ORIGIN}/decks?tab=import`;
-export const FABRARY_DECK_NAME = "Draft Table – Omens pool";
+export const FABRARY_DECK_NAME = "Draft Table Omens pool";
+
+/**
+ * The deck's name stamped with when the draft finished, in the drafter's own local time, so two
+ * drafts in one evening stay tellable apart. The clock arrives from the caller: this module
+ * owns no clock, exactly as it owns no network.
+ */
+export const fabraryDeckName = (finishedAt: Date): string => {
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `Draft Table ${finishedAt.getFullYear()}-${pad(finishedAt.getMonth() + 1)}-${pad(finishedAt.getDate())}`
+    + ` ${pad(finishedAt.getHours())}:${pad(finishedAt.getMinutes())}`;
+};
 
 /** Pitch is a resource value; these are the names Fabrary's own copyable list uses. */
 const PITCH_COLOURS = Object.freeze(["", "red", "yellow", "blue"]);
@@ -69,19 +80,23 @@ export const fabraryEntries = (
  *
  * One identifier occurrence per physical copy, which is how the import form counts them.
  */
-export const fabraryImportLink = (entries: readonly FabraryEntry[]): string | null => {
+export const fabraryImportLink = (
+  entries: readonly FabraryEntry[], deckName: string = FABRARY_DECK_NAME
+): string | null => {
   if (entries.length === 0) return null;
   const cards = entries.flatMap(({ id, count }) => Array.from({ length: count }, () => encodeURIComponent(id)));
   // Each identifier is encoded on its own so an odd one cannot forge a parameter, while the commas
   // between them stay literal: `URLSearchParams` would percent-encode the separators Fabrary splits on.
   return `${FABRARY_IMPORT_ORIGIN}/decks?tab=import&format=Draft`
-    + `&name=${encodeURIComponent(FABRARY_DECK_NAME)}`
+    + `&name=${encodeURIComponent(deckName)}`
     + `&cards=${cards.join(",")}`;
 };
 
 /** The copyable list Fabrary's own import form already parses, for anyone the link cannot serve. */
-export const fabraryTextList = (entries: readonly FabraryEntry[]): string => [
-  `Name: ${FABRARY_DECK_NAME}`,
+export const fabraryTextList = (
+  entries: readonly FabraryEntry[], deckName: string = FABRARY_DECK_NAME
+): string => [
+  `Name: ${deckName}`,
   "Format: Draft",
   "",
   "Deck cards",

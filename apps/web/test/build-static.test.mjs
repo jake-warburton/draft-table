@@ -471,6 +471,8 @@ test("the finished export carries all forty-two drafted copies", (t) => {
   const link = new URL(nodes["export-link"].attributes.href);
   assert.equal(link.origin, FABRARY_ORIGIN);
   assert.equal(link.searchParams.get("format"), "Draft");
+  assert.match(link.searchParams.get("name"), /^Draft Table \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/u,
+    "the deck is named for the moment the draft finished");
   const identifiers = link.searchParams.get("cards").split(",");
   assert.equal(identifiers.length, 42, "one identifier per physical copy");
   assert.ok(identifiers.every((id) => /^OMN\d+$/u.test(id)), "every identifier is a real collector id");
