@@ -18,7 +18,7 @@ test("the browser shell keeps the deliberately removed page chrome out of the ca
   assert.doesNotMatch(html, /class="masthead"|id="about"/);
   assert.doesNotMatch(html, /not affiliated with Legend Story Studios/i);
   assert.match(html, /<p id="room-status"[^>]*hidden>/);
-  assert.match(html, /<p id="room-controls"[^>]*hidden><button id="room-leave"/);
+  assert.match(html, /<p id="room-controls"[^>]*hidden><a id="room-export"[^>]*hidden>Export to Fabrary<\/a><button id="room-leave"/);
 });
 
 test("the browser shell exposes room and bot-draft controls without placeholder material", () => {
