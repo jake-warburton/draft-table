@@ -110,7 +110,7 @@ const openBuiltClient = (t, options = {}) => {
   });
   nodes.clipboard = clipboard;
   // The page reads its own address once, at load, so a faked location must exist before the
-  // bundle runs — not after, the way the room world installs its other fakes.
+  // bundle runs - not after, the way the room world installs its other fakes.
   const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", {
     configurable: true,
@@ -137,7 +137,7 @@ test("the build inlines one self-contained module script and copies the styleshe
   assert.doesNotMatch(bundle, /^\s*(?:import|export)\s/m, "no unresolved module syntax may survive");
   assert.doesNotMatch(bundle, /<\/script>/i, "the inline script must not be closable from its own text");
   // Networking exists now, but only the reviewed kind: no XHR, and no origin beyond the two
-  // known ones — the room's fetch and socket speak exclusively to the page's own host.
+  // known ones - the room's fetch and socket speak exclusively to the page's own host.
   assert.doesNotMatch(bundle, /XMLHttpRequest/, "no legacy transport sneaks in");
   const origins = new Set([...bundle.matchAll(/https?:\/\/[^/"']+/gu)].map((match) => match[0]));
   assert.deepEqual([...origins].sort(), [FABRARY_ORIGIN, IMAGE_ORIGIN].sort(),
@@ -264,7 +264,7 @@ test("a finished pack pauses the table for review before the next one is dealt",
   assert.equal(nodes.continue.focused, true, "keyboard flow lands on the one primary action");
   assert.equal(nodes.continue.textContent, "Continue to pack 2");
   assert.equal(nodes.status.textContent, "Pack 1 drafted. Review your pool. Pack 2 passes to the right.");
-  assert.equal(nodes["pool-count"].textContent, "14", "fourteen picks — the forced last card is a real pick too");
+  assert.equal(nodes["pool-count"].textContent, "14", "fourteen picks - the forced last card is a real pick too");
   assert.equal(pooledCards(nodes.pool).length, 14, "the pile turns face up for the review");
   assert.ok(pooledCards(nodes.pool).some((item) => item.textContent === chosen.textContent),
     "the first card taken is in the face-up pile");
@@ -585,7 +585,7 @@ test("creating a room walks the page into a live lobby and stands the solo table
   assert.equal(nodes["lobby-seats"].children[0].children[0].textContent, "Drafter 1 (host)");
   assert.equal(nodes["lobby-start"].hidden, false, "the host sees the start control");
   assert.deepEqual([...world.storage.keys()], ["draft-table:credential:A1B2C3D4"],
-    "the credential is the only thing the browser keeps — the password lives in memory and the link");
+    "the credential is the only thing the browser keeps - the password lives in memory and the link");
   assert.equal(world.storage.get("draft-table:credential:A1B2C3D4"), "issued", "the issued credential is kept");
 
   serve(socket, "snapshot", {
@@ -771,7 +771,7 @@ test("a completed room turns the page to the results with the way out", async (t
   assert.equal(nodes["play-again"].hidden, true, "leaving, not redealing, is the room's way out");
 });
 
-test("a live room offers its invite link — the page's own address with the password aboard", async (t) => {
+test("a live room offers its invite link - the page's own address with the password aboard", async (t) => {
   const { nodes, world, serve } = openRoomWorld(t);
   nodes["create-form"].onsubmit({ preventDefault: () => {} });
   await flush();
@@ -909,7 +909,7 @@ test("a link that does not hold a real code changes nothing and is never echoed"
     "the rejected text appears nowhere on the page");
 });
 
-/** A lobby of three — the host seated first, a guest beside them, one spectator. */
+/** A lobby of three - the host seated first, a guest beside them, one spectator. */
 const lobbyOfThree = async (t, { selfId = "p1", selfHost = true } = {}) => {
   const opened = openRoomWorld(t);
   const { nodes, world, serve } = opened;
@@ -1015,7 +1015,7 @@ test("a guest's lobby offers exactly their own move: their row, the open seats, 
   const picker = own.children.find((child) => child.tag === "select");
   assert.deepEqual(picker.children.map((option) => option.attributes.value),
     ["1", "2", "3", "4", "5", "6", "7", "spectators"],
-    "the picker offers your seat, the open seats, and the rail — never a person's seat, never remove");
+    "the picker offers your seat, the open seats, and the rail - never a person's seat, never remove");
 
   own.ondragstart({ dataTransfer: { setData: () => {} } });
   seats[3].ondrop({ preventDefault: () => {} });

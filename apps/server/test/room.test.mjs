@@ -32,7 +32,7 @@ const makeStorage = () => {
 /**
  * A hibernatable server socket faithful to the runtime's sharp edges: send() and close() throw
  * once the socket is closing or gone, exactly as workerd's do, and a socket the object closed
- * stays listed until it detaches — `detached` models the runtime forgetting it, whether through
+ * stays listed until it detaches - `detached` models the runtime forgetting it, whether through
  * a completed goodbye or a connection that simply vanished.
  */
 const makeSocket = () => ({

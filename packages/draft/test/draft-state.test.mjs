@@ -231,7 +231,7 @@ test("a sole final card passes on and is a real pick, never banked silently", ()
   let state = createDraft(makeSetup({ cardsPerRound: [2, 2, 1] }));
   state = pickBarrier(state);
 
-  // The first barrier leaves one card per pack; the round is not over — the packs pass and
+  // The first barrier leaves one card per pack; the round is not over - the packs pass and
   // the forced last choice is its own pick, one every drafter can watch happen.
   assert.equal(state.round, 1);
   assert.equal(state.pick, 2);
@@ -256,7 +256,7 @@ test("a sole final card passes on and is a real pick, never banked silently", ()
   assert.deepEqual(state.pickedPools.map(({ cards }) => cards.map(({ instanceId }) => instanceId)), [
     ["r1-p0-c0", "r1-p1-c1"],
     ["r1-p1-c0", "r1-p0-c1"],
-  ], "the pools end exactly as before — the last card just took a visible pick to get there");
+  ], "the pools end exactly as before - the last card just took a visible pick to get there");
   assert.equal(state.totalPicks, 4);
   assert.deepEqual(state.packsInFlight.map(({ id }) => id), [
     "round-2-pack-0",

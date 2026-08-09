@@ -1,6 +1,6 @@
 /*
  * Stormglass: Draft Table's one deliberate look. Deep-space navy under violet-to-cyan
- * lightning, glass panels, and a system type stack — the content security policy allows no
+ * lightning, glass panels, and a system type stack - the content security policy allows no
  * outside host, so every ounce of polish here is self-contained CSS.
  */
 
@@ -269,7 +269,7 @@ h2 {
  * Five to a row, so a fresh fourteen-card pack reads as rows of five, five, and four.
  * The tracks and the cards both declare a zero minimum: a bare 1fr track's automatic
  * minimum is the card's min-content, which some engines derive from the art's intrinsic
- * 376px — five of those overflow a narrow window. Zero minimums make the row genuinely
+ * 376px - five of those overflow a narrow window. Zero minimums make the row genuinely
  * fluid, so the pack always fits the viewport and the art scales down with its column.
  */
 .cards {
@@ -532,8 +532,8 @@ h2 {
 }
 
 /*
- * The pile: every card but the newest is a clipped strip showing only its own top tenth — the
- * name bar — and the newest card sits on top of the pile in full. Each strip is an ordinary
+ * The pile: every card but the newest is a clipped strip showing only its own top tenth - the
+ * name bar - and the newest card sits on top of the pile in full. Each strip is an ordinary
  * in-flow box whose height comes from its own aspect ratio (a tenth of 526 against the same
  * 376 width), so the pile's height is the plain sum of its strips: no negative margins, no
  * paint-order tricks, and nothing for a browser to resolve against the wrong width.
@@ -742,7 +742,7 @@ h2 {
   font-size: 0.8rem;
 }
 
-/* The room's story: a log, not a chat — nobody types into it. */
+/* The room's story: a log, not a chat - nobody types into it. */
 #room-feed {
   max-height: 10rem;
   overflow-y: auto;
@@ -817,7 +817,7 @@ h2 {
 /*
  * The app frame. On a wide screen the page itself never scrolls: the frame is exactly the
  * viewport, the masthead sits above, and the board column scrolls inside itself while the
- * sidebar simply fills the row it is in — no sticky positioning and no viewport arithmetic,
+ * sidebar simply fills the row it is in - no sticky positioning and no viewport arithmetic,
  * both of which browsers disagree about, just plain flex heights.
  */
 @media (min-width: 64rem) {

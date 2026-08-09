@@ -1,12 +1,12 @@
 /**
  * The table's three sounds: a pop when the story gains a line, a beep when a fresh pack lands
  * in hand, and the last five seconds of a pick ticked out loud. Every cue is synthesized on
- * the spot from oscillators — no audio file exists and none is fetched, so the page's
+ * the spot from oscillators - no audio file exists and none is fetched, so the page's
  * content-security policy names no media origin and nothing here touches the network.
  *
  * Every cue must still sound when the tab is hidden or the window sits behind another. The
  * room's frames arrive in background tabs, but JavaScript timers there are throttled to a
- * crawl — so the countdown is scheduled on the audio clock the moment a deadline is learned,
+ * crawl - so the countdown is scheduled on the audio clock the moment a deadline is learned,
  * and never ticked from a timer. The browser's autoplay rules park a context created outside
  * a user gesture, which is why unlock() runs inside the door's own submit clicks.
  */
@@ -43,7 +43,7 @@ export interface ToneContext {
 export interface TableSounds {
   /** Opens and resumes the context. Call from inside a real user gesture, or sounds stay parked. */
   unlock(): void;
-  /** A short falling blip for a new story line — felt more than heard. */
+  /** A short falling blip for a new story line - felt more than heard. */
   pop(): void;
   /** A single clear beep: a fresh pack is in hand. */
   packBeep(): void;

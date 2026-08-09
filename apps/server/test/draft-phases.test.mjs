@@ -786,7 +786,7 @@ test("twenty-four dealt packs are globally unique and a full draft accounts for 
   await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
 
   // Every pack of all three rounds exists in storage before anyone picks. Identities may
-  // repeat across packs — the set is small and repeats are the honest arithmetic — but no
+  // repeat across packs - the set is small and repeats are the honest arithmetic - but no
   // card instance is ever dealt twice, and no two packs hold the same cards.
   const started = context.storage.map.get("room");
   const dealt = [...started.draft.packsInFlight, ...started.draft.unopenedRounds.flat()];

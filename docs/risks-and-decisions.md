@@ -4,7 +4,7 @@ External citation IDs resolve in the [research source register](research.md#sour
 
 ## Accepted planning contracts
 
-### DT-1 — community Omens MVP recipe accepted
+### DT-1 - community Omens MVP recipe accepted
 
 - Official sources establish the visible 11C + 1R + 1R/M + 1RF shape and rear-two removal but do not publish the slot/card weights or print-run correlations [FAB-2][FAB-3][FAB-4].
 - The captain downloaded `OMN_Draft_3.8 - Fixed New Layout Probabilities.txt` from the Rantaways server, which the captain records as widely used for draft practice, and approved it as the MVP recipe [COMMUNITY-1].
@@ -13,48 +13,48 @@ External citation IDs resolve in the [research source register](research.md#sour
 - Parser stages may consume it only behind strict checksum pinning and deterministic validation. Generation additionally requires the exact layout/pool/derived-probability fixtures and drift review described in [rules-and-collation.md](rules-and-collation.md#captain-approved-community-mvp-recipe).
 - Its 228 layouts model the visible 14 cards. The physical boundary remains a conceptual 16-position pack followed by removal of two opaque rear markers; no named rear-card weights are invented.
 
-### DT-2 — published terms and MIT accepted
+### DT-2 - published terms and MIT accepted
 
 - Proceed under the currently published upstream-source and LSS terms without requiring separate written confirmation [DATA-1][DATA-2][FAB-6].
 - Draft Table's own software is MIT-licensed under the repository `LICENSE` file. That license does not relicense third-party card data, images, names, trademarks, or LSS property.
 - Preserve source provenance, attribution/unofficial notice, no-logo/no-trade-dress boundary, free/non-commercial scope, and the documented revocability/terms-drift risk. Image hosting is now governed by DT-9 rather than by remote-image use.
 
-### DT-3 — all-disconnected cleanup accepted
+### DT-3 - all-disconnected cleanup accepted
 
 - Close an all-disconnected lobby after 30 minutes.
 - Close an all-disconnected paused started draft, or an all-disconnected timer-off started draft waiting with no connected drafter, after 24 hours.
 - A successful reconnect invalidates the current cleanup generation; a later transition back to all-disconnected starts a fresh full grace period.
 - Explicit all-left closure remains immediate; completion remains available for one hour. Active timed drafts keep their authoritative deadlines.
 
-### DT-4 — manual seating and randomization accepted
+### DT-4 - manual seating and randomization accepted
 
 - Pending `Randomize at start` is on by default.
 - The first manual seat move/swap disables it and announces the change.
 - `Randomize now` atomically applies an immediate server-owned shuffle and disables the pending start-time shuffle; `Randomize at start` explicitly re-enables it.
 
-### DT-5 — timer-off readiness accepted
+### DT-5 - timer-off readiness accepted
 
 - Only connected occupied human drafting seats gate untimed readiness; bots are already queued.
 - Empty/disconnected seats do not block and receive uniform random fallback at commit.
 - A complete, non-empty readiness set commits immediately through the same resolution path as the deadline alarm, including when a disconnect completes readiness. Timer-off picking has no deadline or hidden five-second confirmation. If no human drafting seat is connected, do not start an autonomous loop. Existing timer-on deadlines continue; an all-disconnected timer-off started draft uses the accepted 24-hour started-draft cleanup period.
 
-### DT-6 — vacated-seat queue accepted
+### DT-6 - vacated-seat queue accepted
 
 - Every transition that vacates a non-host drafter seat, including explicit voluntary leave and host removal, atomically clears that seat's provisional pick before replacement inheritance or fallback resolution.
 - The replacement inherits pool/current pack/future packs, may queue a new card, and receives uniform fallback if it does not.
 - The permanent host remains non-removable.
 
-### DT-7 — Fabrary progressive enhancement accepted
+### DT-7 - Fabrary progressive enhancement accepted
 
 - Prefer the current public `tab=import&cards=...&format=Draft&name=...` behavior [FABR-1][FABR-2].
 - Always provide the accepted text-list copy/open fallback. Do not use private authenticated GraphQL mutations and do not promise saved-deck creation without sign-in/confirmation.
 
-### DT-8 — replay entropy is not multiplayer entropy
+### DT-8 - replay entropy is not multiplayer entropy
 
 - `pcg-xsh-rr-64-32-v1` is authorized for deterministic replay and known-answer behavior only. It is non-cryptographic and observed output may permit state reconstruction.
 - It creates no implicit competitive-multiplayer unpredictability guarantee. A later architecture decision must choose production source custody, stream separation and/or a cryptographic source.
 
-### DT-9 — self-hosted card images accepted
+### DT-9 - self-hosted card images accepted
 
 - The captain decided on 2026-08-06 to copy the official card images into Draft Table's own storage and serve them from Draft Table's own host, rather than sending each viewer's browser to Legend Story Studios' public S3 bucket.
 - This is a deliberate reversal of the earlier "no image proxy or cache" position and of "do not persist images in Cloudflare storage without a separate rights and cost review". The captain made that call with the rights consequence stated: Draft Table becomes the host and redistributor of LSS's card art rather than a page that links to it.

@@ -92,7 +92,7 @@ const feedLine = (entry: FeedEntry): string => {
     case "seats": return `${entry.name} rearranged the seats.`;
     case "bots": return `${entry.name} filled the empty seats with bots.`;
     case "start": return `${entry.name} started the draft.`;
-    case "review": return "The pack is drafted — review time.";
+    case "review": return "The pack is drafted. Review time.";
     case "completion": return "The draft is complete.";
     case "pack": return `Pack ${entry.name} is in hand.`;
     default: return "";
@@ -220,12 +220,12 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const participantLabel = (occupant: PublicParticipant): string =>
     occupant.bot === true
       ? `🤖 ${occupant.name}`
-      : `${occupant.name}${occupant.host ? " (host)" : ""}${occupant.connected ? "" : " — away"}`;
+      : `${occupant.name}${occupant.host ? " (host)" : ""}${occupant.connected ? "" : " (away)"}`;
 
   /**
    * The no-mouse path to the same moves: a picker beside each name. The host gets one on every
    * row and every destination; a player gets one on their own row only, offering only what the
-   * ladder allows — an empty seat, a bot's seat, or the spectator rail, never another human's
+   * ladder allows - an empty seat, a bot's seat, or the spectator rail, never another human's
    * place. A person can step to the rail or be removed from the room; a bot holds a seat or is
    * removed.
    */
@@ -305,7 +305,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     randomizeControl.hidden = !hosting;
     startControl.hidden = !hosting;
 
-    // Frames that change nothing about the people — acks, notices, deadlines — must not tear
+    // Frames that change nothing about the people - acks, notices, deadlines - must not tear
     // the rows down: the host may have a picker open, and a rebuild would close it under them.
     const seating = JSON.stringify([state.code, hosting, state.participants.map((entry) =>
       [entry.id, entry.name, entry.host, entry.connected, entry.seat, entry.bot === true])]);
@@ -329,7 +329,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       name.className = "seat-name";
       name.textContent = participantLabel(occupant);
       item.append(name);
-      // The host handles every row; a player handles exactly one — their own.
+      // The host handles every row; a player handles exactly one - their own.
       if (hosting || occupant.id === state?.selfId) {
         draggableRow(item, occupant);
         const picker = seatPicker(occupant, hosting, openToSelf);
@@ -365,7 +365,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   /**
    * What a spectator watches instead of a pack: the seats around the table, who has picked and
-   * who is still thinking, and who has slipped away — all of it public, none of it a card.
+   * who is still thinking, and who has slipped away - all of it public, none of it a card.
    */
   const tableBoard = (): HTMLElement => {
     const board = document.createElement("ol");
@@ -513,8 +513,8 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   };
 
   /**
-   * The bar's caption carries the table's live facts — which pack and pick this is, and how
-   * many seats have picked — so the region shows through picking and review even when the room
+   * The bar's caption carries the table's live facts - which pack and pick this is, and how
+   * many seats have picked - so the region shows through picking and review even when the room
    * runs without timers; only the countdown itself needs a deadline.
    */
   const renderDeadline = (): void => {
@@ -566,7 +566,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     forms.hidden = true;
     lobby.hidden = !inLobby;
     // Each phase is its own screen: the lobby lives in the rooms section, the draft owns the
-    // table, and completion is the results page — pool and hand-off, no pack, no forms.
+    // table, and completion is the results page - pool and hand-off, no pack, no forms.
     roomsSection.hidden = !inLobby;
     regions.setSoloActive(false);
     packSection.hidden = inLobby || complete;
@@ -605,8 +605,8 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
           state.passDirection = draft.passDirection as string;
           state.seats = (draft.seats ?? []) as PublicSeat[];
         }
-        // The server's story never carries the page's own pack line, so a snapshot — a fresh
-        // join or a reconnect mid-draft — re-derives it for the round actually in hand, and
+        // The server's story never carries the page's own pack line, so a snapshot - a fresh
+        // join or a reconnect mid-draft - re-derives it for the round actually in hand, and
         // arms the once-per-round guard so later frames cannot repeat it.
         if (draft !== undefined) {
           announcedPack = state.round;
@@ -661,7 +661,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       }
       case "private_pack_pool": {
         const view = payload as unknown as PrivateView;
-        // A pack you have not seen before is in hand — the one moment worth a beep, and it
+        // A pack you have not seen before is in hand - the one moment worth a beep, and it
         // arrives by socket even in a background tab.
         if (view.pack !== null && view.pack.id !== state.view?.pack?.id) sounds.packBeep();
         state.view = view;
@@ -806,7 +806,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   (el("#create-form") as HTMLFormElement).onsubmit = (event) => {
     event.preventDefault();
-    // The submit click is a real user gesture — the one moment the autoplay rules let the
+    // The submit click is a real user gesture - the one moment the autoplay rules let the
     // page's sounds come to life, and it must happen before any await loses the activation.
     sounds.unlock();
     // Rooms carry no chosen name; the minted eight-character code is the room's whole identity.
@@ -877,7 +877,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   // An invite link opens on the door with the join form already filled in. Whatever the link
   // carried is read the same forgiving way as typed codes, and a link that does not hold a
-  // real code or a code-shaped password changes nothing — its text is never echoed anywhere.
+  // real code or a code-shaped password changes nothing - its text is never echoed anywhere.
   const invited = readTypedCode(new URLSearchParams(globalThis.location?.search ?? "").get("join") ?? "");
   if (invited !== null) {
     (el("#join-code") as HTMLInputElement).value = invited;

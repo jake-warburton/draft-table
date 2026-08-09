@@ -7,7 +7,7 @@ import type { DraftCard } from "@draft-table/draft";
  * Fabrary's import query is public client behaviour rather than a documented API, so this is
  * deliberately progressive: the deep link pre-populates an import form for a signed-in user, and
  * the copyable text list works for everyone. Neither creates a deck on anyone's behalf, and this
- * module reaches no network — it only ever builds a link and a string for the drafter to use.
+ * module reaches no network - it only ever builds a link and a string for the drafter to use.
  *
  * `docs/risks-and-decisions.md` DT-7 owns that boundary, including why the fallback is mandatory.
  */

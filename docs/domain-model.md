@@ -8,7 +8,7 @@ This is a planning-level logical model. Names may become TypeScript types later,
 2. All non-determinism enters as explicit `Clock` values and caller-owned random input; the existing draft runtime creates, seeds, stores, and imports no generator.
 3. Card identity, physical printing/treatment, and physical instance are different concepts.
 4. The room owns authority; clients receive role-projected views, never the canonical room object.
-5. Build only the Omens boundary now. A future set is data, recipe, and evidence—not a new engine hierarchy.
+5. Build only the Omens boundary now. A future set is data, recipe, and evidence-not a new engine hierarchy.
 
 ## Set data
 
@@ -125,7 +125,7 @@ All listed room configuration is mutable only in the lobby and freezes at draft 
 
 - participant ID;
 - display name;
-- role capabilities (`host`, current `drafter seat`, or `spectator`—host is orthogonal);
+- role capabilities (`host`, current `drafter seat`, or `spectator`-host is orthogonal);
 - identity credential verifier;
 - joined/left timestamps;
 - connection status and latest connection generation;
@@ -180,7 +180,7 @@ After rear removal, instances move exactly once from pack to one seat pool. Pass
 - queued-at server time and command ID;
 - occupant participant ID that queued it.
 
-It is provisional and replaceable, and it is cleared atomically at commit. Any transition that vacates a non-host drafter seat—including explicit voluntary leave or host removal—also clears that seat's queued pick in the same authoritative mutation, before any replacement inherits the seat or fallback resolves. The replacement may queue from the inherited pack.
+It is provisional and replaceable, and it is cleared atomically at commit. Any transition that vacates a non-host drafter seat-including explicit voluntary leave or host removal-also clears that seat's queued pick in the same authoritative mutation, before any replacement inherits the seat or fallback resolves. The replacement may queue from the inherited pack.
 
 ### `Deadline`
 

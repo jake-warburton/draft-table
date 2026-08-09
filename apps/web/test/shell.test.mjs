@@ -15,7 +15,7 @@ const IMAGE_ORIGIN = "https://legendstory-production-s3-public.s3.amazonaws.com"
 const FABRARY_ORIGIN = "https://fabrary.net";
 
 // The captain removed the visible about/attribution copy (2026-08-09); the shell must still
-// never claim invented material. Restore a visible attribution line before any public release —
+// never claim invented material. Restore a visible attribution line before any public release -
 // the fan-content posture in the product docs expects one.
 test("the shell deals no invented material", () => {
   const html = read("index.html");

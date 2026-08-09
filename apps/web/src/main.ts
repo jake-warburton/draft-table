@@ -130,7 +130,7 @@ const render = (): void => {
   }
 };
 
-/** The export appears with the results — completion always turns the page there — and clears on a fresh deal. */
+/** The export appears with the results - completion always turns the page there - and clears on a fresh deal. */
 const renderExport = (complete: boolean, pool: readonly DraftCard[]): void => {
   exportRegion.hidden = !complete;
   exportStatus.textContent = "";

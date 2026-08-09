@@ -76,8 +76,8 @@ Display a persistent `Spectating` role label and a labelled player selector. Cha
 
 Show pool summary and two clear actions:
 
-1. `Create in Fabrary`—open the pre-populated import URL [FABR-1][FABR-2]. Explain briefly that sign-in and hero selection may be required.
-2. `Copy Fabrary list`—always available. On success announce `List copied`; on denial reveal a selected text area and `Open Fabrary import`.
+1. `Create in Fabrary`-open the pre-populated import URL [FABR-1][FABR-2]. Explain briefly that sign-in and hero selection may be required.
+2. `Copy Fabrary list`-always available. On success announce `List copied`; on denial reveal a selected text area and `Open Fabrary import`.
 
 Show room expiry as `Available until <local time>` and announce terminal closure.
 

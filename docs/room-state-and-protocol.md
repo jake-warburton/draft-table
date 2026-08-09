@@ -89,7 +89,7 @@ Reviews are always 60 seconds. Client animation has no authority. Handshake/snap
 7. Client reconnect uses bounded exponential backoff, sends last applied `stateVersion`, and receives deltas when safely retained or a fresh projected snapshot.
 8. Explicit `leave` removes a spectator; before start it vacates a lobby slot; after start, a non-host drafter's leave atomically clears that seat's provisional queued pick and makes the seat empty while retaining draft state, before replacement inheritance or fallback resolution.
 9. If every participant explicitly leaves, close/delete immediately.
-10. When the lobby becomes all-disconnected, schedule abandonment for 30 minutes from that transition. When a paused started draft—or a timer-off started draft waiting with no connected drafter—becomes all-disconnected, schedule it for 24 hours. A successful reconnect invalidates that generation; a later return to all-disconnected starts a fresh full grace period. Disconnection otherwise preserves identity/seat.
+10. When the lobby becomes all-disconnected, schedule abandonment for 30 minutes from that transition. When a paused started draft-or a timer-off started draft waiting with no connected drafter-becomes all-disconnected, schedule it for 24 hours. A successful reconnect invalidates that generation; a later return to all-disconnected starts a fresh full grace period. Disconnection otherwise preserves identity/seat.
 
 Cloudflare deployments/runtime shutdowns can disconnect WebSockets, so the client must reconnect and the object must reconstruct from SQLite even though infrastructure-restart durability is not a product promise [CF-6][CF-8].
 

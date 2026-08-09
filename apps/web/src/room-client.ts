@@ -5,7 +5,7 @@
  * keeps the identity the server returns, estimates the server's clock from every frame, notices
  * when it has fallen behind and asks to resync, and reconnects with bounded backoff when the
  * connection dies underneath it. It never reconnects over a refusal, a removal, or a newer
- * connection for the same identity — those are answers, not accidents.
+ * connection for the same identity - those are answers, not accidents.
  *
  * Every platform surface arrives injected: the socket factory, the clock, the scheduler, and
  * credential storage. Tests drive the whole lifecycle with fakes; the page passes the real ones.

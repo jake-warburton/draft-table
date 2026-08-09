@@ -203,7 +203,7 @@ test("a pipelined ack is scored against its own send, not the latest one", () =>
   world.nowMs = 110_900;
   client.send("queue_pick", { round: 1, pick: 1, cardInstanceId: "b" }); // sent at 110_900
 
-  // The first command's ack arrives now: its own round trip is 1000ms, latency 500 — slower
+  // The first command's ack arrives now: its own round trip is 1000ms, latency 500 - slower
   // than the measured 200, so it must lose. Scored against the LATEST send it would look like
   // a 50ms latency and would wrongly win.
   world.nowMs = 111_000;

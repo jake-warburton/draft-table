@@ -90,8 +90,8 @@ export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElem
     item.setAttribute("aria-pressed", String(marked()));
   };
   paint();
-  // A face-up pool card is a quiet toggle: press to dim it to half strength — not using this
-  // one — and press again to bring it back. The mark is local presentation, nothing more.
+  // A face-up pool card is a quiet toggle: press to dim it to half strength - not using this
+  // one - and press again to bring it back. The mark is local presentation, nothing more.
   item.setAttribute("role", "button");
   item.setAttribute("tabindex", "0");
   const toggle = (): void => {
@@ -128,8 +128,8 @@ export const poolGroup = (
 
 /**
  * A face-down deck: one back per drafted card, each stepped a couple of pixels up and across,
- * so the pile visibly thickens as the draft goes on. The backs are drawn, not fetched — the
- * official card back is not served by the one origin the page may load images from — and no
+ * so the pile visibly thickens as the draft goes on. The backs are drawn, not fetched - the
+ * official card back is not served by the one origin the page may load images from - and no
  * card data enters this element: it is a count made physical.
  */
 export const faceDownDeck = (count: number): HTMLElement => {
