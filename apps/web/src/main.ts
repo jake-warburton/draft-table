@@ -37,6 +37,7 @@ const deal = () => createTable(DEFAULT_SEAT_COUNT, OMENS_SET_SNAPSHOT, nextUint3
 
 let state = deal();
 let grouping: PoolGrouping = "number";
+let soloCompletedAt: Date | null = null;
 
 /** The solo table stands down while a room is live; its state waits untouched. */
 let soloActive = true;
@@ -93,6 +94,7 @@ const paintPoolCount = (pool: readonly DraftCard[]): void => {
 const render = (): void => {
   if (!soloActive) return;
   const view = viewTable(state);
+  if (view.complete && soloCompletedAt === null) soloCompletedAt = new Date();
   if (soloScreen === "draft" && view.complete) soloScreen = "results";
   applySoloScreen();
   roundNumber.textContent = String(view.round);
@@ -137,7 +139,7 @@ const renderExport = (complete: boolean, pool: readonly DraftCard[]): void => {
   if (!complete) return;
   const entries = fabraryEntries(pool, identities);
   // The name carries the moment the draft finished; the browser's clock is the caller's to give.
-  const deckName = fabraryDeckName(new Date());
+  const deckName = fabraryDeckName(soloCompletedAt as Date);
   exportList.value = fabraryTextList(entries, deckName);
   exportLink.setAttribute("href", fabraryImportLink(entries, deckName) ?? FABRARY_IMPORT_URL);
 };
@@ -182,6 +184,7 @@ const dealFresh = (): void => {
   clearUnusableMarks();
   reviewing = false;
   soloScreen = "draft";
+  soloCompletedAt = null;
   state = deal();
   render();
   (packRegion.firstChild as HTMLElement | null)?.focus();

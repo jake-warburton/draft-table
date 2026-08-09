@@ -75,6 +75,7 @@ const openBuiltClient = (t, options = {}) => {
   const previousDocument = globalThis.document;
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const previousLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const previousDate = globalThis.Date;
   const clipboard = { written: [], reject: false };
   globalThis.document = {
     querySelector: (selector) => nodes[selector.slice(1)] ?? null,
@@ -99,6 +100,15 @@ const openBuiltClient = (t, options = {}) => {
       }
     });
   }
+  if (options.now !== undefined) {
+    globalThis.Date = class extends previousDate {
+      constructor(...args) {
+        if (args.length === 0) super(options.now());
+        else super(...args);
+      }
+      static now() { return options.now(); }
+    };
+  }
   t.after(() => {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
@@ -108,6 +118,7 @@ const openBuiltClient = (t, options = {}) => {
       if (previousLocalStorage === undefined) delete globalThis.localStorage;
       else Object.defineProperty(globalThis, "localStorage", previousLocalStorage);
     }
+    globalThis.Date = previousDate;
     cleanDist();
   });
   nodes.clipboard = clipboard;
@@ -488,14 +499,24 @@ test("the finished export carries all forty-two drafted copies", (t) => {
   assert.match(nodes["export-list"].value, /^Name: .+\nFormat: Draft\n\nDeck cards\n/u);
 });
 
-test("dealing a new draft withdraws the previous export", (t) => {
-  const nodes = openBuiltClient(t);
-  nodes.restart.onclick();
+test("a solo export keeps its finish name across renders and resets it for a fresh draft", (t) => {
+  let now = new Date(2026, 7, 9, 21, 47).valueOf();
+  const nodes = openBuiltClient(t, { now: () => now });
   draftCards(nodes, 42);
-  assert.equal(nodes.export.hidden, false);
+  const finishedName = new URL(nodes["export-link"].attributes.href).searchParams.get("name");
+  assert.equal(finishedName, "Draft Table 2026-08-09 21:47");
+
+  now = new Date(2026, 7, 10, 8, 5).valueOf();
+  nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
+  assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
+    "regrouping the same result does not rename it");
+  assert.match(nodes["export-list"].value, `Name: ${finishedName}`);
 
   nodes.restart.onclick();
   assert.equal(nodes.export.hidden, true, "a finished pool must not outlive the draft that made it");
+  draftCards(nodes, 42);
+  assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"),
+    "Draft Table 2026-08-10 08:05", "a fresh draft captures its own completion");
 });
 
 test("copying the list reports what happened either way", (t) => {
@@ -780,8 +801,9 @@ test("a finished draft turns the page to the results, away from the table", (t) 
   assert.equal(nodes.pack.children.length, 14);
 });
 
-test("a completed room turns the page to the results with the way out", async (t) => {
-  const { nodes, world, serve } = openRoomWorld(t);
+test("a completed room keeps its finish name across results renders", async (t) => {
+  let now = new Date(2026, 7, 9, 21, 47).valueOf();
+  const { nodes, world, serve } = openRoomWorld(t, { now: () => now });
   nodes["create-form"].onsubmit({ preventDefault: () => {} });
   await flush();
   const socket = world.sockets[0];
@@ -799,6 +821,7 @@ test("a completed room turns the page to the results with the way out", async (t
     phase: "complete", status: "complete", round: 3, pick: 13, passDirection: "left", packSize: 0,
     seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
   }, { stateVersion: 2 });
+  now = new Date(2026, 7, 10, 8, 5).valueOf();
   serve(socket, "private_pack_pool", {
     seatId: "seat-1",
     pack: null,
@@ -811,6 +834,14 @@ test("a completed room turns the page to the results with the way out", async (t
   assert.equal(nodes.export.hidden, false, "the Fabrary hand-off lives here");
   assert.equal(nodes.rooms.hidden, true);
   assert.equal(nodes["play-again"].hidden, true, "leaving, not redealing, is the room's way out");
+  const finishedName = new URL(nodes["export-link"].attributes.href).searchParams.get("name");
+  assert.equal(finishedName, "Draft Table 2026-08-09 21:47");
+
+  now = new Date(2026, 7, 11, 9, 6).valueOf();
+  nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
+  assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
+    "regrouping the same room result does not rename it");
+  assert.match(nodes["export-list"].value, `Name: ${finishedName}`);
 });
 
 test("a live room offers its invite link - the page's own address with the password aboard", async (t) => {

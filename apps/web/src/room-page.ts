@@ -162,6 +162,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   let deadlineTicker: number | null = null;
   let deadlineTotalMs = 0;
   let activeRoomPassword: string | null = null;
+  let roomCompletedAt: Date | null = null;
 
   // The table's sounds. The browser's own AudioContext arrives lazily on the first door click,
   // which is the user gesture the autoplay rules want; a world without one stays silent.
@@ -479,7 +480,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     if (complete && pool !== null) {
       const entries = fabraryEntries(pool, identities);
       // The name carries the moment the draft finished, from this drafter's own clock.
-      const deckName = fabraryDeckName(new Date());
+      const deckName = fabraryDeckName(roomCompletedAt as Date);
       exportList.value = fabraryTextList(entries, deckName);
       exportLink.setAttribute("href", fabraryImportLink(entries, deckName) ?? FABRARY_IMPORT_URL);
     }
@@ -588,6 +589,11 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const applyFrame = (frame: ServerFrame): void => {
     if (state === null) return;
     const payload = frame.payload as Record<string, unknown>;
+    const applyPhase = (phase: RoomPageState["phase"]): void => {
+      if (phase === "complete" && roomCompletedAt === null) roomCompletedAt = new Date();
+      if (phase !== "complete" && state?.phase === "complete") roomCompletedAt = null;
+      state!.phase = phase;
+    };
     switch (frame.type) {
       case "hello_ack": {
         const selfInfo = payload.self as { id?: string } | undefined;
@@ -595,7 +601,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
         return;
       }
       case "snapshot": {
-        state.phase = payload.phase as RoomPageState["phase"];
+        applyPhase(payload.phase as RoomPageState["phase"]);
         state.participants = (payload.participants ?? []) as PublicParticipant[];
         state.config = (payload.config ?? null) as RoomConfigState | null;
         state.feed = ((payload.feed ?? []) as FeedEntry[]).slice(-MAX_FEED_LINES);
@@ -632,7 +638,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
         state.participants = (payload.participants ?? state.participants) as PublicParticipant[];
         break;
       case "phase_changed": {
-        state.phase = payload.phase as RoomPageState["phase"];
+        applyPhase(payload.phase as RoomPageState["phase"]);
         state.round = payload.round as number;
         state.pick = payload.pick as number;
         state.packSize = payload.packSize as number;
@@ -713,6 +719,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     client?.stop("done");
     client = null;
     state = null;
+    roomCompletedAt = null;
     forms.hidden = false;
     lobby.hidden = true;
     roomsSection.hidden = false;
@@ -764,6 +771,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     // and a returning drafter brings it back by link or by typing it (decided 2026-08-09).
     const password = hello.password ?? null;
     deadlineTotalMs = 0;
+    roomCompletedAt = null;
     lobbySeating = "";
     state = {
       code,
