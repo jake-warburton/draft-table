@@ -7,6 +7,7 @@
  * Entropy, storage, sockets, and clocks are the browser's own; this module only wires them.
  */
 
+import { createRoomCode } from "@draft-table/contracts";
 import type { DraftCard } from "@draft-table/draft";
 
 import { FABRARY_IMPORT_URL, fabraryEntries, fabraryImportLink, fabraryTextList } from "./fabrary.ts";
@@ -123,6 +124,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const forms = el("#room-forms");
   const lobby = el("#room-lobby");
   const codeLabel = el("#room-code");
+  const passwordLabel = el("#room-password");
   const share = el("#room-share");
   const seatList = el("#lobby-seats");
   const spectatorList = el("#lobby-spectators");
@@ -163,11 +165,19 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     state?.participants.find(({ id }) => id === state?.selfId);
 
   /**
-   * The invite is the page's own address with the code attached; the password, when there is
-   * one, never enters it. Built once per room, not per render, so copying is never interrupted.
+   * The room's password survives the page: the lobby line and the invite link both need it, and
+   * a reload rejoins on the stored credential without ever typing it again.
    */
-  const renderShare = (code: string): void => {
-    const link = `${location.protocol}//${location.host}/?join=${code}`;
+  const passwordStorageKey = (code: string): string => `draft-table:password:${code}`;
+
+  /**
+   * The invite is the page's own address with the code attached and the password in the
+   * fragment, which stays in the browser and never reaches a server log. Carrying the password
+   * is deliberate (2026-08-09): every room has one and the link is how it travels. Built once
+   * per room, not per render, so copying is never interrupted.
+   */
+  const renderShare = (code: string, password: string | null): void => {
+    const link = `${location.protocol}//${location.host}/?join=${code}${password === null ? "" : `#key=${password}`}`;
     const address = document.createElement("input") as HTMLInputElement;
     address.setAttribute("readonly", "");
     address.setAttribute("aria-label", "Invite link");
@@ -717,7 +727,13 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     };
     announcedPack = 0;
     roomControls.hidden = false;
-    renderShare(code);
+    // Whoever knows the password shows it: the lobby line is how it reaches the next drafter's
+    // ear, and the stored copy is how it survives this drafter's own reload.
+    if (hello.password !== undefined) localStorage.setItem(passwordStorageKey(code), hello.password);
+    const password = hello.password ?? localStorage.getItem(passwordStorageKey(code));
+    passwordLabel.textContent = password === null ? "" : `Password: ${password}`;
+    passwordLabel.hidden = password === null;
+    renderShare(code, password);
     client = new RoomClient(code, hello, {
       openSocket: (roomCode) =>
         new WebSocket(socketUrl(location.protocol, location.host, roomCode)) as unknown as DriverSocket,
@@ -738,9 +754,13 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   (el("#create-form") as HTMLFormElement).onsubmit = (event) => {
     event.preventDefault();
     // Rooms carry no chosen name; the minted eight-character code is the room's whole identity.
-    const password = (el("#create-password") as HTMLInputElement).value;
+    // The host's own name travels the same optional way a joiner's does.
+    const name = (el("#create-name") as HTMLInputElement).value.trim();
+    // Nobody chooses a password: every room gets one, minted like a room code so it reads
+    // aloud and retypes by the same forgiving rules. The browser supplies the entropy.
+    const password = createRoomCode((byteCount) => crypto.getRandomValues(new Uint8Array(byteCount)));
     const options = {
-      ...(password === "" ? {} : { password }),
+      password,
       timers: (el("#create-timers") as HTMLInputElement).checked,
       poolHidden: (el("#create-pool-hidden") as HTMLInputElement).checked,
       spectators: (el("#create-spectators") as HTMLInputElement).checked
@@ -757,7 +777,8 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       }
       enterRoom(outcome.code, {
         hostClaim: outcome.hostClaim,
-        ...(password === "" ? {} : { password })
+        password,
+        ...(name === "" ? {} : { name })
       });
     });
   };
@@ -770,10 +791,13 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       return;
     }
     const name = (el("#join-name") as HTMLInputElement).value.trim();
-    const password = (el("#join-password") as HTMLInputElement).value;
+    // A password read off the host's screen forgives spelling the way a code does; anything
+    // that is not code-shaped passes through untouched for a room keyed some other way.
+    const typedPassword = (el("#join-password") as HTMLInputElement).value;
+    const password = readTypedCode(typedPassword) ?? (typedPassword === "" ? null : typedPassword);
     enterRoom(code, {
       ...(name === "" ? {} : { name }),
-      ...(password === "" ? {} : { password })
+      ...(password === null ? {} : { password })
     });
   };
 
@@ -796,10 +820,13 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   // An invite link opens on the door with the join form already filled in. Whatever the link
   // carried is read the same forgiving way as typed codes, and a link that does not hold a
-  // real code changes nothing — its text is never echoed anywhere.
+  // real code or a code-shaped password changes nothing — its text is never echoed anywhere.
   const invited = readTypedCode(new URLSearchParams(globalThis.location?.search ?? "").get("join") ?? "");
   if (invited !== null) {
     (el("#join-code") as HTMLInputElement).value = invited;
+    const invitedKey = readTypedCode(
+      new URLSearchParams((globalThis.location?.hash ?? "").replace(/^#/u, "")).get("key") ?? "");
+    if (invitedKey !== null) (el("#join-password") as HTMLInputElement).value = invitedKey;
     roomStatus.textContent = `You are invited to room ${invited}.`;
     (el("#join-name") as HTMLInputElement).focus();
   }

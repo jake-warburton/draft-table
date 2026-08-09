@@ -63,9 +63,9 @@ const openBuiltClient = (t, options = {}) => {
   const ids = ["pack", "status", "pool", "pool-grouping", "pool-count", "round", "pick", "restart",
     "pack-title", "drafting-heading", "review-heading", "review-pack", "continue",
     "export", "export-link", "export-list", "export-copy", "export-status",
-    "rooms", "room-status", "room-forms", "create-form", "create-password", "create-timers",
+    "rooms", "room-status", "room-forms", "create-form", "create-name", "create-timers",
     "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name",
-    "join-password", "join-room", "room-lobby", "room-code", "room-share", "lobby-seats", "lobby-spectators",
+    "join-password", "join-room", "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators",
     "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar",
     "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "play-again",
     "room-story", "room-feed"];
@@ -537,6 +537,7 @@ const flush = () => new Promise((resolve) => { setImmediate(resolve); });
 
 test("creating a room walks the page into a live lobby and stands the solo table down", async (t) => {
   const { nodes, world, serve } = openRoomWorld(t);
+  nodes["create-name"].value = "  Jake  ";
   nodes["create-timers"].checked = true;
   nodes["create-pool-hidden"].checked = true;
   nodes["create-spectators"].checked = true;
@@ -544,12 +545,17 @@ test("creating a room walks the page into a live lobby and stands the solo table
   await flush();
 
   assert.equal(world.fetches[0].path, "/api/rooms");
+  const minted = JSON.parse(world.fetches[0].init.body).password;
+  assert.match(minted, /^[0-9A-HJKMNP-TV-Z]{8}$/u,
+    "every room gets a minted password: eight unambiguous symbols, chosen by nobody");
   const socket = world.sockets[0];
   assert.equal(socket.url, "wss://draft.test/api/rooms/A1B2C3D4/socket");
   socket.onopen();
   const [hello] = socket.sent;
   assert.equal(hello.type, "hello");
   assert.equal(hello.payload.hostClaim, "claim-of-the-host");
+  assert.equal(hello.payload.name, "Jake", "the host's own name travels trimmed, like a joiner's");
+  assert.equal(hello.payload.password, minted, "the host says hello with the password it minted");
 
   serve(socket, "hello_ack", { credential: "issued", self: { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 } }, { commandId: hello.commandId });
   serve(socket, "snapshot", {
@@ -569,9 +575,13 @@ test("creating a room walks the page into a live lobby and stands the solo table
   assert.equal(nodes.pack.children.length, 0, "no stale solo card lurks clickable under the lobby");
   assert.equal(nodes.export.hidden, true);
   assert.equal(nodes["room-code"].textContent, "A1B2C3D4");
+  assert.equal(nodes["room-password"].hidden, false, "the password is on the lobby wall for the host to read out");
+  assert.equal(nodes["room-password"].textContent, `Password: ${minted}`);
   assert.equal(nodes["lobby-seats"].children[0].children[0].textContent, "Drafter 1 (host)");
   assert.equal(nodes["lobby-start"].hidden, false, "the host sees the start control");
-  assert.equal(world.storage.size, 1, "the issued credential is kept");
+  assert.equal(world.storage.get("draft-table:credential:A1B2C3D4"), "issued", "the issued credential is kept");
+  assert.equal(world.storage.get("draft-table:password:A1B2C3D4"), minted,
+    "the password is kept too, so a reload still has it to show and to share");
 
   serve(socket, "snapshot", {
     phase: "lobby", config: {}, passwordProtected: false,
@@ -755,11 +765,11 @@ test("a completed room turns the page to the results with the way out", async (t
   assert.equal(nodes["play-again"].hidden, true, "leaving, not redealing, is the room's way out");
 });
 
-test("a live room offers its invite link — the page's own address, never the password", async (t) => {
+test("a live room offers its invite link — the page's own address with the password aboard", async (t) => {
   const { nodes, world, serve } = openRoomWorld(t);
-  nodes["create-password"].value = "table secret";
   nodes["create-form"].onsubmit({ preventDefault: () => {} });
   await flush();
+  const minted = JSON.parse(world.fetches[0].init.body).password;
   const socket = world.sockets[0];
   socket.onopen();
   const [hello] = socket.sent;
@@ -772,23 +782,33 @@ test("a live room offers its invite link — the page's own address, never the p
 
   const [address, copy] = nodes["room-share"].children;
   assert.equal(address.tag, "input");
-  assert.equal(address.value, "https://draft.test/?join=A1B2C3D4");
+  assert.equal(address.value, `https://draft.test/?join=A1B2C3D4#key=${minted}`,
+    "the invite carries the password in the fragment, which never leaves the browser");
   assert.equal(address.attributes.readonly, "");
-  assert.ok(!nodes["room-share"].textContent.includes("table secret"), "the password never enters the invite");
 
   copy.onclick();
   await flush();
-  assert.deepEqual(nodes.clipboard.written, ["https://draft.test/?join=A1B2C3D4"]);
+  assert.deepEqual(nodes.clipboard.written, [`https://draft.test/?join=A1B2C3D4#key=${minted}`]);
   assert.equal(address.selected, true, "the link stays selectable when copying is refused");
 });
 
 test("opening an invite link fills the join form, however the code was spelled", (t) => {
-  const { nodes } = openRoomWorld(t, { location: { search: "?join=a1b2-c3d4" } });
+  const { nodes } = openRoomWorld(t, { location: { search: "?join=a1b2-c3d4", hash: "#key=q9rs-t2vw" } });
 
   assert.equal(nodes["join-code"].value, "A1B2C3D4", "the code arrives canonical");
+  assert.equal(nodes["join-password"].value, "Q9RST2VW", "the password rides the link, read as forgivingly as the code");
   assert.equal(nodes["join-name"].focused, true, "the name field is the one thing left to offer");
   assert.match(nodes["room-status"].textContent, /invited to room A1B2C3D4/);
   assert.equal(nodes.rooms.hidden, false, "the door is the page an invite opens on");
+});
+
+test("a link key that is not code-shaped fills nothing and is never echoed", (t) => {
+  const { nodes } = openRoomWorld(t, { location: { search: "?join=a1b2-c3d4", hash: "#key=UUUUUUUU" } });
+
+  assert.equal(nodes["join-code"].value, "A1B2C3D4", "the good code still lands");
+  assert.equal(nodes["join-password"].value, "", "the bad key does not");
+  assert.ok(!JSON.stringify(Object.values(nodes).map((node) => node.textContent ?? "")).includes("UUUUUUUU"),
+    "the rejected text appears nowhere on the page");
 });
 
 test("a link that does not hold a real code changes nothing and is never echoed", (t) => {
