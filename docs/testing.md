@@ -120,7 +120,7 @@ Each scenario uses isolated browser contexts/local storage; network frames are c
 | Keyboard | Tab reaches every card/control; Enter queues/replaces; no pointer; seat Move/swap alternative; visible focus. |
 | Screen reader semantics | accessibility tree names cards/treatments/timer/role/status; live announcements bounded; no colour-only state. |
 | Reduced motion/contrast | emulated reduced motion disables transitions; grayscale/high-contrast cues remain; timer/RF/queue recognizable. |
-| Responsive | desktop, tablet portrait/landscape, representative phone, 200% zoom; five-column pack and seat grids shrink below intrinsic image width with no blocked action or horizontal page overflow. |
+| Responsive | desktop, tablet portrait/landscape, representative phone, 200% zoom; the pack uses five fluid columns on wide screens and one column below 42rem, with no blocked action or horizontal page overflow. |
 | External failure | image 404 preserves selectable card; clipboard denied reveals text; invalid Fabrary contract uses fallback. |
 | Lifecycle | completed room works before +1h and closes at boundary; all-disconnected lobby closes at +30m; all-disconnected paused started room or all-disconnected timer-off started room waiting with no connected drafter closes at +24h; reconnect resets grace; stale cleanup alarm cannot close/resurrect incorrectly. |
 

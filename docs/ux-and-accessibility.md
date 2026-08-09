@@ -93,7 +93,8 @@ Show room expiry as `Available until <local time>` and announce terminal closure
 
 - Desktop: seat strip and pack/pool columns can coexist.
 - Tablet: pack stays primary; pool collapses below or into a labelled disclosure when allowed.
-- Phone: the five-column pack remains fluid within the viewport, with zero-minimum tracks/cards so intrinsic image width cannot cause page overflow; use compact seat status and no loss of commands. Seat arrangement may switch from spatial board to ordered destination controls.
+- Wide screens: the pack uses five fluid `minmax(0, 1fr)` columns so intrinsic image width cannot cause page overflow.
+- Phone (below 42rem): the pack switches to one column; use compact seat status and no loss of commands. Seat arrangement may switch from spatial board to ordered destination controls.
 - Test portrait/landscape tablet dimensions and zoom to 200% without obscured controls.
 
 ## Status and live regions

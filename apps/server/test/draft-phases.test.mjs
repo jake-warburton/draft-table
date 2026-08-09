@@ -449,10 +449,23 @@ test("with timers off, the forced last card still gets its visible window", asyn
   assert.equal(window.deadlineAt, lobby.clock.now + CONFIRMATION_SECONDS * 1000,
     "the one exception to a clockless room: the forced pick's visible window");
 
-  // Nobody clicks; the window alone commits the pack into the review.
+  // Every connected human clicks, but readiness cannot bypass the forced pick's full window.
+  for (const socket of [lobby.host, lobby.guest]) {
+    const view = privateViews(socket).at(-1).payload;
+    await lobby.room.webSocketMessage(socket, envelope("queue_pick", {
+      round: 1, pick: PACK_SIZE, cardInstanceId: view.pack.cards[0].instanceId
+    }));
+  }
+  const queued = lobby.storage.map.get("room");
+  assert.equal(queued.phase, "picking", "all queued does not commit the forced pick early");
+  assert.equal(queued.draft.pick, PACK_SIZE);
+  assert.equal(queued.draft.provisionalPicks.length, 2);
+  assert.equal(queued.deadlineAt, window.deadlineAt, "queueing does not move the forced deadline");
+
   lobby.clock.now = window.deadlineAt;
   await lobby.room.alarm();
-  assert.equal(lobby.storage.map.get("room").phase, "review");
+  assert.equal(lobby.storage.map.get("room").phase, "review",
+    "the recorded deadline alone commits the forced pick");
 });
 
 test("with timers off, the last pick needed commits the round there and then", async () => {

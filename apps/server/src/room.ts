@@ -1089,11 +1089,16 @@ export class RoomObject {
         phase: updated.phase, deadlineAt: updated.deadlineAt, accelerated: true
       });
     }
-    // An untimed room does not wait out a confirmation window: the last needed pick commits
-    // the whole barrier here and now.
-    if (!room.config.timers && this.readinessComplete(next)) {
+    // An untimed room normally commits as soon as readiness completes. The sole-card pick keeps
+    // its already-booked visible window and is committed only by its alarm.
+    if (!room.config.timers && !this.isSoleCardPick(next) && this.readinessComplete(next)) {
       await this.resolveCurrentPick(updated);
     }
+  }
+
+  private isSoleCardPick(draft: DraftState): boolean {
+    return draft.status === "picking" && draft.packsInFlight.length > 0
+      && draft.packsInFlight.every((pack) => pack.cards.length === 1);
   }
 
   /**
@@ -1506,10 +1511,10 @@ export class RoomObject {
         phase: updated.phase, deadlineAt: updated.deadlineAt, accelerated: true
       });
     }
-    // A departure can complete the readiness set; an untimed room commits right here, exactly
-    // as it would have on the departed drafter's own last pick.
+    // A departure can complete the readiness set; an untimed room normally commits right here.
+    // The sole-card pick remains alarm-driven so its visible window cannot be bypassed.
     if (!room.config.timers && updated.phase === "picking" && draft !== null
-      && draft.status === "picking" && this.readinessComplete(draft)) {
+      && draft.status === "picking" && !this.isSoleCardPick(draft) && this.readinessComplete(draft)) {
       await this.resolveCurrentPick(updated);
     }
   }
@@ -1663,7 +1668,7 @@ export class RoomObject {
   private pickDeadlineFor(room: RoomSnapshot, draft: DraftState): number | null {
     // The forced last card gets a visible five-second window even without timers, so a drafter
     // can see it — and click it — before it joins their pool, instead of wondering where it went.
-    if (PACK_SIZE - (draft.pick - 1) === 1) return this.tools.now() + CONFIRMATION_SECONDS * 1000;
+    if (this.isSoleCardPick(draft)) return this.tools.now() + CONFIRMATION_SECONDS * 1000;
     if (!room.config.timers) return null;
     const seconds = PICK_SECONDS[PACK_SIZE - (draft.pick - 1)];
     return seconds === undefined ? null : this.tools.now() + seconds * 1000;
