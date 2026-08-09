@@ -62,7 +62,7 @@ test("the permanent README notice and integrated product contracts remain explic
   assert.match(readme, /## Room routes[\s\S]*`POST \/api\/rooms`[\s\S]*`GET \/api\/rooms\/<code>\/socket` with `Upgrade: websocket`/);
   assert.match(readme, /a bad request forwarded to an object spends two of the day's requests instead of one/);
   assert.match(readme, /an upgrade does not survive being rebuilt/);
-  assert.match(readme, /Not there yet: the room's sockets and lobby, the per-room and per-network rate limits[\s\S]*does not yet refuse repeated traffic/);
+  assert.match(readme, /Not there yet: the per-room and per-network rate limits[\s\S]*optional `GET \/api\/health`[\s\S]*does not yet refuse repeated traffic/);
   assert.match(readme, /## The room object[\s\S]*Initialize happens exactly once[\s\S]*one-time \*\*host claim\*\*[\s\S]*leaving no room behind/);
   assert.match(readme, /stored only as salted digests[\s\S]*leaves the object exactly once/);
   assert.match(readme, /deleted whole[\s\S]*at-least-once[\s\S]*early wake rebooks the appointment/);
@@ -70,11 +70,11 @@ test("the permanent README notice and integrated product contracts remain explic
   assert.match(readme, /eight numbered seats first and then the spectator row, up to sixteen participants/);
   assert.match(readme, /every handler runs whole inside the object's concurrency gate[\s\S]*host claim cannot be double-spent/);
   assert.match(readme, /standing liveness sweep[\s\S]*cannot leak forever on a swallowed goodbye/);
-  assert.match(readme, /The lobby answers its commands[\s\S]*first manual move visibly spends the pending shuffle[\s\S]*deleted on the spot/);
+  assert.match(readme, /The lobby answers its commands[\s\S]*`Fill empty seats with bots`[\s\S]*first manual move visibly spends the pending shuffle[\s\S]*deleted on the spot/);
   assert.match(readme, /The draft itself runs inside the room[\s\S]*whole future is decided and persisted before anyone hears it began[\s\S]*queued identity never enters a broadcast/);
-  assert.match(readme, /official judge schedule by pack size[\s\S]*a floor no replacement can extend[\s\S]*timeout resolution, not a bot/);
+  assert.match(readme, /official judge schedule by pack size[\s\S]*shortens its existing deadline to at most five seconds[\s\S]*With timers off[\s\S]*no hidden confirmation wait[\s\S]*timeout resolution, not a bot/);
   assert.match(readme, /Disconnection never vacates a seat[\s\S]*finds its pack waiting where it left it/);
-  assert.match(readme, /## Talking to a room[\s\S]*answers, not accidents[\s\S]*solo table stands down[\s\S]*very same table/);
+  assert.match(readme, /## Talking to a room[\s\S]*answers, not accidents[\s\S]*solo table stands down[\s\S]*very same table[\s\S]*Pack R · Pick P · X\/Y picked[\s\S]*reduces the same bar/);
   assert.match(readme, /host arranges the table by hand[\s\S]*picker beside each name[\s\S]*same moves without a mouse/);
   assert.match(readme, /status box follows the room[\s\S]*log, not a chat[\s\S]*last hundred events[\s\S]*Pack N is in hand/);
   assert.match(readme, /spectator[\s\S]*watches the table instead of holding a pack[\s\S]*none of it a card/);
