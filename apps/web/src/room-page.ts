@@ -161,6 +161,7 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   let state: RoomPageState | null = null;
   let deadlineTicker: number | null = null;
   let deadlineTotalMs = 0;
+  let activeRoomPassword: string | null = null;
 
   // The table's sounds. The browser's own AudioContext arrives lazily on the first door click,
   // which is the user gesture the autoplay rules want; a world without one stays silent.
@@ -169,12 +170,6 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
 
   const self = (): PublicParticipant | undefined =>
     state?.participants.find(({ id }) => id === state?.selfId);
-
-  /**
-   * The room's password survives the page: the lobby line and the invite link both need it, and
-   * a reload rejoins on the stored credential without ever typing it again.
-   */
-  const passwordStorageKey = (code: string): string => `draft-table:password:${code}`;
 
   /**
    * The invite is the page's own address with the code attached and the password in the
@@ -734,11 +729,18 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       case "superseded":
         endRoom("This room is open in a newer tab; this one stepped aside.");
         return;
-      case "refused":
+      case "refused": {
+        const missingPassword = status.reason === "wrong_password" && activeRoomPassword === null;
         endRoom(status.reason === "wrong_password"
-          ? "That password was not right."
+          ? missingPassword
+            ? "This room needs its password — enter it to join."
+            : "That password was not right."
           : `The room turned this join away (${status.reason}).`);
+        if (status.reason === "wrong_password") {
+          (el("#join-password") as HTMLInputElement).focus();
+        }
         return;
+      }
       case "closed":
         if (state !== null) endRoom("Left the room.");
         return;
@@ -770,13 +772,11 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     };
     announcedPack = 0;
     roomControls.hidden = false;
-    // Whoever knows the password shows it: the lobby line is how it reaches the next drafter's
-    // ear, and the stored copy is how it survives this drafter's own reload.
-    if (hello.password !== undefined) localStorage.setItem(passwordStorageKey(code), hello.password);
-    const password = hello.password ?? localStorage.getItem(passwordStorageKey(code));
-    passwordLabel.textContent = password === null ? "" : `Password: ${password}`;
-    passwordLabel.hidden = password === null;
-    renderShare(code, password);
+    // Whoever supplied the password keeps it in this page's memory for the lobby line and invite.
+    activeRoomPassword = hello.password ?? null;
+    passwordLabel.textContent = activeRoomPassword === null ? "" : `Password: ${activeRoomPassword}`;
+    passwordLabel.hidden = activeRoomPassword === null;
+    renderShare(code, activeRoomPassword);
     client = new RoomClient(code, hello, {
       openSocket: (roomCode) =>
         new WebSocket(socketUrl(location.protocol, location.host, roomCode)) as unknown as DriverSocket,

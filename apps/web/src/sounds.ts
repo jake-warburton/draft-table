@@ -112,7 +112,7 @@ export const createSounds = (open: () => ToneContext | null): TableSounds => {
       const ctx = context();
       if (ctx !== null && ctx.state === "suspended") {
         try {
-          ctx.resume();
+          void Promise.resolve(ctx.resume()).catch(() => {});
         } catch {
           // A refused resume just stays silent; the next gesture tries again.
         }

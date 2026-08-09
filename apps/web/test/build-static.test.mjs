@@ -580,8 +580,8 @@ test("creating a room walks the page into a live lobby and stands the solo table
   assert.equal(nodes["lobby-seats"].children[0].children[0].textContent, "Drafter 1 (host)");
   assert.equal(nodes["lobby-start"].hidden, false, "the host sees the start control");
   assert.equal(world.storage.get("draft-table:credential:A1B2C3D4"), "issued", "the issued credential is kept");
-  assert.equal(world.storage.get("draft-table:password:A1B2C3D4"), minted,
-    "the password is kept too, so a reload still has it to show and to share");
+  assert.deepEqual([...world.storage], [["draft-table:credential:A1B2C3D4", "issued"]],
+    "the credential is the only room value kept; the password never enters localStorage");
 
   serve(socket, "snapshot", {
     phase: "lobby", config: {}, passwordProtected: false,
@@ -800,6 +800,39 @@ test("opening an invite link fills the join form, however the code was spelled",
   assert.equal(nodes["join-name"].focused, true, "the name field is the one thing left to offer");
   assert.match(nodes["room-status"].textContent, /invited to room A1B2C3D4/);
   assert.equal(nodes.rooms.hidden, false, "the door is the page an invite opens on");
+});
+
+test("a missing room password refusal returns to the intact door and prompts for it", (t) => {
+  const { nodes, world } = openRoomWorld(t);
+  nodes["join-code"].value = "a1b2-c3d4";
+  nodes["join-name"].value = "Returning drafter";
+  nodes["join-form"].onsubmit({ preventDefault: () => {} });
+
+  const socket = world.sockets[0];
+  socket.onopen();
+  assert.equal(socket.sent[0].payload.password, undefined, "an empty password is not invented or restored");
+  socket.onclose({ code: 4001, reason: "wrong_password" });
+
+  assert.equal(nodes["join-code"].value, "a1b2-c3d4", "the code stays exactly as typed");
+  assert.equal(nodes["join-name"].value, "Returning drafter", "the join form remains intact");
+  assert.equal(nodes["join-password"].focused, true, "the password field receives focus");
+  assert.equal(nodes["room-status"].textContent, "This room needs its password — enter it to join.");
+  assert.deepEqual([...world.storage], [], "no password is read from or written to localStorage");
+});
+
+test("a rejected supplied password keeps the wrong-password wording", (t) => {
+  const { nodes, world } = openRoomWorld(t);
+  nodes["join-code"].value = "A1B2C3D4";
+  nodes["join-password"].value = "Q9RST2VW";
+  nodes["join-form"].onsubmit({ preventDefault: () => {} });
+
+  const socket = world.sockets[0];
+  socket.onopen();
+  socket.onclose({ code: 4001, reason: "wrong_password" });
+
+  assert.equal(nodes["room-status"].textContent, "That password was not right.");
+  assert.equal(nodes["join-password"].focused, true);
+  assert.deepEqual([...world.storage], [], "even a supplied password remains in memory only");
 });
 
 test("a link key that is not code-shaped fills nothing and is never echoed", (t) => {

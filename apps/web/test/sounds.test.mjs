@@ -78,6 +78,20 @@ test("the context opens once, on demand, and unlock resumes a suspended one", ()
   assert.ok(contexts[0].oscillators.every((tone) => tone.startedAt === contexts[0].currentTime));
 });
 
+test("a rejected resume stays silent without becoming an unhandled rejection", async () => {
+  const context = new FakeContext();
+  context.resume = () => {
+    context.resumes += 1;
+    return Promise.reject(new Error("autoplay refused"));
+  };
+  const sounds = createSounds(() => context);
+
+  sounds.unlock();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(context.resumes, 1);
+});
+
 test("a world with no audio at all stays silent without complaint", () => {
   const sounds = createSounds(() => null);
   sounds.unlock();
