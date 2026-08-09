@@ -816,11 +816,11 @@ test("a missing room password refusal returns to the intact door and prompts for
   assert.equal(nodes["join-code"].value, "a1b2-c3d4", "the code stays exactly as typed");
   assert.equal(nodes["join-name"].value, "Returning drafter", "the join form remains intact");
   assert.equal(nodes["join-password"].focused, true, "the password field receives focus");
-  assert.equal(nodes["room-status"].textContent, "This room needs its password — enter it to join.");
+  assert.equal(nodes["room-status"].textContent, "Password required — enter the room password to join.");
   assert.deepEqual([...world.storage], [], "no password is read from or written to localStorage");
 });
 
-test("a rejected supplied password keeps the wrong-password wording", (t) => {
+test("a hand-typed rejected password reaches the incorrect-password screen", (t) => {
   const { nodes, world } = openRoomWorld(t);
   nodes["join-code"].value = "A1B2C3D4";
   nodes["join-password"].value = "Q9RST2VW";
@@ -830,9 +830,26 @@ test("a rejected supplied password keeps the wrong-password wording", (t) => {
   socket.onopen();
   socket.onclose({ code: 4001, reason: "wrong_password" });
 
-  assert.equal(nodes["room-status"].textContent, "That password was not right.");
+  assert.equal(nodes["room-status"].textContent, "Incorrect password.");
   assert.equal(nodes["join-password"].focused, true);
   assert.deepEqual([...world.storage], [], "even a supplied password remains in memory only");
+});
+
+test("a rejected invite-link password preserves the door and reports an incorrect password", (t) => {
+  const { nodes, world } = openRoomWorld(t, {
+    location: { search: "?join=a1b2-c3d4", hash: "#key=q9rs-t2vw" }
+  });
+  nodes["join-form"].onsubmit({ preventDefault: () => {} });
+
+  const socket = world.sockets[0];
+  socket.onopen();
+  assert.equal(socket.sent[0].payload.password, "Q9RST2VW");
+  socket.onclose({ code: 4001, reason: "wrong_password" });
+
+  assert.equal(nodes["join-code"].value, "A1B2C3D4");
+  assert.equal(nodes["join-password"].value, "Q9RST2VW");
+  assert.equal(nodes["join-password"].focused, true);
+  assert.equal(nodes["room-status"].textContent, "Incorrect password.");
 });
 
 test("a link key that is not code-shaped fills nothing and is never echoed", (t) => {

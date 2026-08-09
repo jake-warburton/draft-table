@@ -14,9 +14,9 @@ One room code maps deterministically to one Durable Object. One object is suffic
 create → LOBBY
 LOBBY --start(valid 1..8 seats, at least one human)--> PICKING(pack 1, 14 cards)
 PICKING --deadline or untimed readiness--> PICKING(next smaller pack)
-PICKING --2-card commit + automatic last card--> REVIEW (after packs 1, 2)
+PICKING --final-card commit--> REVIEW (after packs 1, 2)
 REVIEW --60-second deadline--> PICKING(next pack, alternate direction)
-PICKING --pack 3 automatic last card--> COMPLETED
+PICKING --pack 3 final-card commit--> COMPLETED
 COMPLETED --1 hour alarm--> CLOSED/DELETED
 LOBBY --all disconnected for 30 minutes--> CLOSED/DELETED
 PAUSED/WAITING_TIMER_OFF(started) --all disconnected for 24 hours--> CLOSED/DELETED
@@ -37,7 +37,7 @@ When all readiness-eligible humans have queued:
 
 - timers on and remaining time >5 seconds: replace the deadline once with `now + 5s` and broadcast `deadline_changed` with `accelerated: true`;
 - timers on and <=5 seconds: leave it unchanged;
-- timers off: commit the round immediately through the same resolution routine used by the deadline alarm.
+- timers off: except for a sole-card pick already carrying its five-second deadline, commit the round immediately through the same resolution routine used by the deadline alarm.
 
 The readiness set is the non-empty set of connected human occupants of draft seats; bots are already queued. Empty/disconnected seats do not block and random-fill at commit. A disconnect that completes readiness applies the same acceleration or immediate untimed commit. If the readiness set is empty, an existing timer-on deadline continues, but timer-off mode does not advance. If every participant is then disconnected, the waiting timer-off draft uses the same 24-hour cleanup period as a paused started draft rather than creating an autonomous loop.
 
@@ -50,8 +50,8 @@ The phase `deadlineAt` is optional and distinct from lifecycle cleanup deadlines
 3. If paused, do nothing.
 4. For every draft seat in ring order, commit its valid queue or choose uniformly from its current pack.
 5. Move chosen instances to pools, clear queues, and pass remaining packs left/right.
-6. If one card remains after the pass, assign that sole card automatically in the same atomic transition.
-7. Enter next pick, one-minute review, or completion; schedule exactly the next alarm.
+6. Pass every remaining pack, including a sole remaining card, into the next pick.
+7. Give a sole-card pick a five-second deadline even with timers off; otherwise enter the next pick, one-minute review, or completion and schedule exactly the next alarm.
 8. Persist state and random stream before broadcasting.
 
 Cloudflare alarms are at-least-once and retry, so phase/deadline generations make this idempotent [CF-7]. No transition may award a card twice.
@@ -73,7 +73,7 @@ Server schedule for Omens visible pack sizes is exactly [FAB-2]:
 
 ```text
 14/13/12=50s; 11/10=40s; 9/8=30s; 7/6=20s;
-5/4=10s; 3/2=5s; 1=automatic
+5/4=10s; 3/2/1=5s
 ```
 
 Reviews are always 60 seconds. Client animation has no authority. Handshake/snapshot includes `serverNow`, and clients estimate offset using round-trip timing; every deadline delta refreshes it.
@@ -122,7 +122,7 @@ protocolVersion, stateVersion, type, commandId?, serverNow, payload
 | `update_profile` | participant | display name |
 | `update_config` | host, lobby | complete validated room config patch |
 | `fill_bots` | host, lobby | fill empty seats, up to participant cap, with named non-connecting bot participants |
-| `move_participant` | host | participant ID + lobby destination, or post-start vacated seat; first manual lobby move/swap disables pending start randomization; bots cannot move to spectators |
+| `move_participant` | participant in lobby; host after start | host may move any participant to a legal lobby destination; non-host may move only self to an empty seat, a bot-held seat, or spectators and may not displace a human; bots cannot enter spectators; after start only host may fill a vacated seat; first material lobby move/swap disables pending start randomization |
 | `set_seat_randomization` | host, lobby | `randomize_now` atomically shuffles and disables pending start randomization, or `randomize_at_start` sets it enabled/disabled |
 | `start_draft` | host, lobby | expected config/seat version |
 | `queue_pick` | current seat occupant | phase ID + physical instance ID |

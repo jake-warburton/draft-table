@@ -83,7 +83,7 @@ External citation IDs resolve in the [research source register](research.md#sour
 | At-least-once alarm | Deadline/cleanup alarm may retry [CF-7]. | Deadline generation + phase ID + storage transaction; idempotency tests. |
 | Spectator privacy/collusion | Spectators intentionally see any POV's complete pack/pool. | Explicit role banner, server authorization, no queued card identity; acknowledge anti-collusion non-goal. |
 | Browser token theft | Identity is a local bearer secret. | Strict CSP/no third-party scripts, newest-socket-wins, short room lifecycle, clear limits. |
-| Password overconfidence | Fragment and fast verifier do not provide high-assurance secrecy. | Threat copy, WSS, rate limits, no logs, optional password labelled casual access. |
+| Password overconfidence | Generated Crockford password, fragment, and fast verifier do not provide high-assurance secrecy. | Threat copy, WSS, rate limits, no logs, and label the password casual access. |
 | Accessibility regression under card density | 14 card buttons, seat board, timers, and live updates are dense. | Semantic controls, bounded announcements, keyboard drag alternative, 8+8 browser/accessibility matrix. |
 | Phone complexity | Eight seats and cards are dense. | Desktop/tablet primary, phone one-column/list alternatives; preserve all core actions. |
 | Status feed data growth | Reconnect churn can grow state/writes. | Enumerated bounded events, cap 100, no per-pick events. |

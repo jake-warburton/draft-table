@@ -16,10 +16,10 @@ External citation IDs resolve in the [research source register](research.md#sour
 ### 1. Landing and create/join
 
 - `Create room` and `Join room` are the primary actions.
-- Creating asks for optional password and the table options; the room's identity is its auto-assigned code, and `Fill empty seats with bots` is an immediate host action on the seat screen. Omens is the only enabled set.
+- Creating asks for an optional host display name and the table options; the browser generates every room's password. The room's identity is its auto-assigned code, and `Fill empty seats with bots` is an immediate host action on the seat screen. Omens is the only enabled set.
 - Joining from a share URL shows the generated temporary name in an editable field before submitting.
-- A fragment password is read locally and never echoed on screen by default. After the first authentication attempt, remove it with `history.replaceState`.
-- Errors distinguish room not found/expired, wrong password, participant limit, spectators disabled, and incompatible protocol.
+- A `#key` fragment password is read locally and prefilled into the join form. It remains only in the page and invite URL, never local storage or an HTTP request.
+- Errors distinguish room not found/expired, `Password required`, `Incorrect password`, participant limit, spectators disabled, and incompatible protocol.
 
 ### 2. Lobby
 

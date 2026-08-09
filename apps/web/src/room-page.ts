@@ -733,8 +733,8 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
         const missingPassword = status.reason === "wrong_password" && activeRoomPassword === null;
         endRoom(status.reason === "wrong_password"
           ? missingPassword
-            ? "This room needs its password — enter it to join."
-            : "That password was not right."
+            ? "Password required — enter the room password to join."
+            : "Incorrect password."
           : `The room turned this join away (${status.reason}).`);
         if (status.reason === "wrong_password") {
           (el("#join-password") as HTMLInputElement).focus();

@@ -27,7 +27,7 @@ Strong anti-cheat against a determined user controlling their browser is not an 
 
 ### Transport and storage
 
-The room password is a casual access gate, not account-grade authentication. The browser reads `#password=<encoded>` locally and sends the value only in the first WSS message over TLS. It is absent from HTTP path/query, request logs, and Referrer headers. Remove it from the visible address with `history.replaceState` after reading.
+The room password is a casual access gate, not account-grade authentication. The browser reads `#key=<encoded>` locally, prefills the join form, and sends the value only in the first WSS message over TLS. It is absent from HTTP path/query, request logs, and Referrer headers. The fragment remains in the invite URL so the drafter can retry a refused join.
 
 Store a salted verifier protected with a deployment secret and compare in constant time. Do not log plaintext/verifier. A memory-hard server KDF may not fit the 10 ms Free CPU budget [CF-1]; do not claim offline-brute-force resistance without a measured design. Add per-room/per-network-prefix bounded attempt throttling and generic wrong-password errors.
 
@@ -40,7 +40,7 @@ A fragment reduces accidental HTTP/referrer disclosure but is still visible to:
 - browser extensions and any same-page script;
 - malicious code introduced by XSS/dependencies.
 
-Draft Table should ship no third-party analytics/ad scripts, use strict CSP, and retain fragment plaintext only in memory. `Copy link + password` should require re-entry after a reload rather than persisting plaintext merely for convenience.
+Draft Table should ship no third-party analytics/ad scripts, use strict CSP, and retain password plaintext only in page memory. The copied invite includes the password fragment; without that invite, a reload requires re-entry rather than persisting plaintext merely for convenience.
 
 ## Room codes and abuse
 

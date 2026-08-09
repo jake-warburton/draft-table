@@ -89,9 +89,9 @@ At 100 KiB, even 10,000 undeleted rooms would approach 1 GB, so cleanup—not pe
 Baseline user activity:
 
 - up to 16 initial WebSocket connections;
-- 13 decisions per pack × 3 × 8 = **312** incoming queue messages (last card automatic);
-- 312 / 20 = about **16 billed WebSocket message requests**;
-- 39 pick alarms + 2 review alarms + 1 expiry alarm = **42 alarm requests**;
+- 14 decisions per pack × 3 × 8 = **336** incoming queue messages;
+- 336 / 20 = about **17 billed WebSocket message requests**;
+- 42 pick alarms + 2 review alarms + 1 expiry alarm = **45 alarm requests**;
 - create/start/config/reconnect overhead.
 
 A clean room is therefore roughly **75–100 DO request units** plus 16–40 Worker dynamic requests. Outgoing broadcasts do not add DO request charges [CF-4]. The 100,000-request daily limits would allow roughly 1,000 such rooms/day on requests alone; this is not the binding estimate.
