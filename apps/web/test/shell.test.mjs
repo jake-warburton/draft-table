@@ -67,12 +67,15 @@ test("the shell keeps labelled regions and one live status region", () => {
     "the review phase is a real heading, as the accessibility notes require");
 });
 
-test("the Fabrary hand-off is honest about what it cannot do", () => {
+// The captain trimmed the export's explanatory copy (2026-08-09): the button, the list, and
+// the copy control speak for themselves. The DT-7 honesty posture lives on in src/fabrary.ts
+// and its own tests: no network, no promise to sign in or pick a hero.
+test("the Fabrary hand-off is only its actions, and its links leave politely", () => {
   const html = read("index.html");
   assert.match(html, /<section id="export"[^>]*hidden>/, "nothing to export until the draft finishes");
-  assert.match(html, /sign in and choose a hero yourself/i, "the sign-in limit is stated rather than implied");
-  assert.match(html, /never sees your Fabrary account/i);
-  assert.match(html, /If that opens empty, copy this list/i, "the fallback is offered, not hidden");
+  assert.doesNotMatch(html, /sign in and choose a hero|never sees your Fabrary account|If that opens empty/i,
+    "the explanatory paragraphs stay gone");
+  assert.match(html, /<section id="export" aria-label=/, "the trimmed section keeps an accessible name");
   for (const link of html.matchAll(/<a [^>]*href="https:\/\/fabrary\.net[^"]*"[^>]*>/gu)) {
     assert.match(link[0], /rel="noopener noreferrer"/, link[0]);
     assert.match(link[0], /target="_blank"/, link[0]);
