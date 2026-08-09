@@ -893,6 +893,7 @@ const lobbyOfThree = async (t, { selfId = "p1", selfHost = true } = {}) => {
 };
 
 const sentMoves = (socket) => socket.sent.filter((frame) => frame.type === "move_participant");
+const sentRemovals = (socket) => socket.sent.filter((frame) => frame.type === "remove_participant");
 
 test("the host drags a drafter onto another seat and the room hears the exact move", async (t) => {
   const { nodes, socket } = await lobbyOfThree(t);
@@ -914,6 +915,22 @@ test("dropping a drafter on the spectator row unseats them", async (t) => {
   nodes["lobby-spectators"].ondrop({ preventDefault: () => {} });
   assert.deepEqual(sentMoves(socket).map((frame) => frame.payload),
     [{ participantId: "p2", destination: "spectators" }]);
+});
+
+test("dropping a bot on the spectator row removes it instead of moving it", async (t) => {
+  const { nodes, socket, serve } = await lobbyOfThree(t);
+  serve(socket, "participants_changed", { participants: [
+    { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 },
+    { id: "p2", name: "Second Mate", host: false, connected: true, seat: 1 },
+    { id: "p3", name: "Onlooker", host: false, connected: true, seat: null },
+    { id: "b1", name: "Bot 1", host: false, connected: false, seat: 2, bot: true }
+  ] }, { stateVersion: 2 });
+
+  nodes["lobby-seats"].children[2].ondragstart({ dataTransfer: { setData: () => {} } });
+  nodes["lobby-spectators"].ondrop({ preventDefault: () => {} });
+
+  assert.deepEqual(sentRemovals(socket).map((frame) => frame.payload), [{ participantId: "b1" }]);
+  assert.deepEqual(sentMoves(socket), [], "the bot is never sent toward the spectator rail");
 });
 
 test("the picker beside each name makes the same moves without a mouse", async (t) => {

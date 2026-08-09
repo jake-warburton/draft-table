@@ -282,7 +282,14 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     item.ondragover = (event: DragEvent) => { event.preventDefault(); };
     item.ondrop = (event: DragEvent) => {
       event.preventDefault();
-      if (dragging !== null) sendMove(dragging, destination);
+      if (dragging !== null) {
+        const participant = state?.participants.find(({ id }) => id === dragging);
+        if (destination === "spectators" && participant?.bot === true) {
+          client?.send("remove_participant", { participantId: dragging });
+        } else {
+          sendMove(dragging, destination);
+        }
+      }
       dragging = null;
     };
   };
