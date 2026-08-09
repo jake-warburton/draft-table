@@ -833,6 +833,80 @@ test("twenty-four dealt packs are globally unique and a full draft accounts for 
   assert.equal(new Set(picked).size, 24 * PACK_SIZE, "every dealt card ends in exactly one pool");
 });
 
+test("one pack keeps its integrity through every hand it passes at a full table", async () => {
+  const context = makeRoom();
+  const created = await (await initialize(context.room, { timers: false })).json();
+  const { socket: host } = await connect(context);
+  await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const version = context.storage.map.get("room").stateVersion;
+  await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
+
+  const started = context.storage.map.get("room").draft;
+  const ring = started.seats.map((seat) => seat.id);
+  const neighbourOf = (seatId, direction) => {
+    const index = ring.indexOf(seatId);
+    return ring[direction === "left" ? (index + 1) % ring.length : (index - 1 + ring.length) % ring.length];
+  };
+  const poolOf = (draft, seatId) => draft.pickedPools.find((pool) => pool.seatId === seatId).cards;
+
+  // Follow the pack that opens at the first seat through all fourteen changes of possession:
+  // every time it moves, it must sit with exactly the right neighbour and hold exactly the
+  // previous cards minus the one card its previous holder took, in unchanged order.
+  const trackedId = started.packsInFlight[0].id;
+  const original = started.packsInFlight[0].cards.map((card) => card.instanceId);
+  assert.equal(original.length, PACK_SIZE);
+  const taken = [];
+  let guard = 0;
+  for (;;) {
+    const snapshot = context.storage.map.get("room");
+    if (snapshot.phase !== "picking") break;
+    assert.ok(guard < PACK_SIZE + 2, "round one must complete");
+    guard += 1;
+
+    const draft = snapshot.draft;
+    const before = draft.packsInFlight.find((pack) => pack.id === trackedId);
+    assert.ok(before !== undefined, "the tracked pack stays in flight for the whole round");
+    const holder = before.atSeatId;
+    const heldCards = before.cards.map((card) => card.instanceId);
+    const poolBefore = poolOf(draft, holder).length;
+
+    const view = privateViews(host).at(-1).payload;
+    await context.room.webSocketMessage(host, envelope("queue_pick", {
+      round: draft.round, pick: draft.pick, cardInstanceId: view.pack.cards[0].instanceId
+    }));
+    const queued = context.storage.map.get("room");
+    if (queued.phase === "picking" && queued.draft.pick === draft.pick) {
+      context.clock.now = queued.deadlineAt;
+      await context.room.alarm();
+    }
+
+    // The holder's pool grew by exactly the card that left the tracked pack.
+    const after = context.storage.map.get("room").draft;
+    const poolAfter = poolOf(after, holder);
+    assert.equal(poolAfter.length, poolBefore + 1, "the holder banked exactly one card");
+    const gained = poolAfter[poolAfter.length - 1].instanceId;
+    assert.ok(heldCards.includes(gained), "what the holder took is a card the pack really held");
+    taken.push(gained);
+
+    const passed = after.packsInFlight.find((pack) => pack.id === trackedId);
+    if (passed !== undefined) {
+      assert.equal(passed.atSeatId, neighbourOf(holder, draft.passDirection),
+        "the pack moved to exactly the right neighbour");
+      assert.deepEqual(passed.cards.map((card) => card.instanceId),
+        heldCards.filter((instanceId) => instanceId !== gained),
+        "the passed pack is the previous pack minus that one card, order untouched");
+    } else {
+      assert.equal(taken.length, PACK_SIZE, "the pack only ever disappears by running out");
+    }
+  }
+
+  assert.equal(taken.length, PACK_SIZE, "fourteen hands each took exactly one card from it");
+  assert.equal(new Set(taken).size, PACK_SIZE, "no card was ever taken twice");
+  assert.deepEqual([...taken].sort(), [...original].sort(),
+    "the fourteen cards taken are exactly the fourteen the pack was dealt with");
+});
+
 test("the accepted bots config is inert until the host fills seats", async () => {
   const lobby = await openLobby();
   await startDraft(lobby);
