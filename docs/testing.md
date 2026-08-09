@@ -51,12 +51,13 @@ Additional future test layers (tool choice finalized when each layer is introduc
 | Queue | Valid queue, replacement, same-card idempotency, no unqueue, wrong pack/seat/phase rejection, queue cleared at commit. |
 | Secrecy views | Owner receives own queued ID; all others only boolean; host gains no hidden view; spectator POV omits queue ID. |
 | Official timers | Exact 14→2 schedule; 1 automatic; 60-second reviews; absolute deadline boundaries (`now == deadline` commits). |
-| Acceleration | All connected occupied seats ready with >5s sets exactly 5s; <=5s unchanged; replace stays provisional; no extension/cancel; empty/disconnected seats do not block and random-fill. |
-| Timers off | Start persists no phase deadline; no deadline before a non-empty connected readiness set is complete; readiness creates 5s; changes allowed; absent queue at commit random; zero connected seats creates no loop; pause before confirmation preserves no deadline; resume creates 5s only when non-empty readiness is complete. |
+| Acceleration | All connected human seats ready with >5s sets exactly 5s and broadcasts `accelerated: true`; <=5s unchanged; replace stays provisional; no extension/cancel; empty/disconnected seats do not block and random-fill. |
+| Timers off | Start persists no phase deadline; the last required queue or readiness-completing disconnect commits immediately through normal resolution; absent queue at commit random; zero connected humans creates no loop; pause/resume preserves no deadline. |
 | Pause/resume | Optional remaining time freezes; time spent paused irrelevant; stale alarm no-op; resume reconstructs only an existing deadline; all-ready cap; queue while paused; review pause. |
 | Deadline commit | One card/seat; queued preferred; random fallback for disconnected/empty; atomic pass; last card auto-assigned. |
 | Alarm idempotency | Duplicate, early, late, old generation, retry after committed storage; no double award; current alarm restored. |
-| Lobby seats | Eight positions; move to empty; swap occupied; spectator move; start rejects <2/>8; unused gaps compact preserving order. |
+| Lobby seats | Eight positions; move to empty; swap occupied; spectator move; start rejects zero, more than eight, and all-bot tables; unused gaps compact preserving order. |
+| Lobby bots | Host fill creates uniquely named, non-connecting bot participants up to empty seats/participant cap; move/swap/remove individually; never spectator; spectator displacement removes bot; start retains bot participant IDs and ignores legacy config flag. |
 | Seat randomization | `Randomize at start` defaults pending; same seed deterministic; every permutation reachable property; first manual move/swap disables it; `Randomize now` atomically shuffles and clears pending so start does not reshuffle; explicit re-enable restores one start shuffle before packs. |
 | Post-start seats | Reorder/swap and permanent-host removal rejected; every non-host seat-vacating transition (explicit voluntary leave or host removal) atomically leaves a stable empty seat and clears its queue before replacement inheritance or fallback; spectator fill inherits pool/pack with no queue; unused lobby slot rejected. |
 | Participant cap | Up to 16; at most 8 drafters; spectator allow/deny; join phase rules. |
@@ -110,8 +111,8 @@ Each scenario uses isolated browser contexts/local storage; network frames are c
 | Mid-draft spectator | Join while picking, select every POV, see complete selected pool/current pack, no selected-card highlight, leave without pass impact. |
 | Pool hiding | Drafter pool absent during picks, visible review, absent again; spectator always sees; network payload obeys, not CSS-only. |
 | Provisional pick | click/Enter card A then B until deadline; only B commits; public status stays boolean; post-deadline click rejected. |
-| Acceleration | all queue with >5s, UI moves to five seconds, choices remain changeable, commit once. |
-| Timers disabled | no countdown until at least one connected occupied seat exists and all such seats queue; five-second confirmation; disconnected/empty random fallback; zero-connected state never loops. |
+| Acceleration | all queue with >5s; server broadcasts acceleration; UI reduces the existing bar to its remaining sliver rather than restarting it; choices remain changeable; commit once. |
+| Timers disabled | live pack/pick/queued caption remains without a countdown; the last required queue or readiness-completing disconnect commits immediately; disconnected/empty random fallback; zero-connected state never loops. |
 | Pause | timer/progress freezes across clients, queue replacement works, stale alarm no visible advance, resume synchronized. |
 | Disconnect/reconnect | same context reclaims; new context spectator; deadlines/random fallback continue; host controls disappear/return. |
 | Seat vacancy/replacement | explicit voluntary non-host drafter leave and host removal each atomically clear the queued choice before either fallback or spectator fill; fill inherits the correct pack/pool but no queue; old identity cannot pick. |
@@ -119,7 +120,7 @@ Each scenario uses isolated browser contexts/local storage; network frames are c
 | Keyboard | Tab reaches every card/control; Enter queues/replaces; no pointer; seat Move/swap alternative; visible focus. |
 | Screen reader semantics | accessibility tree names cards/treatments/timer/role/status; live announcements bounded; no colour-only state. |
 | Reduced motion/contrast | emulated reduced motion disables transitions; grayscale/high-contrast cues remain; timer/RF/queue recognizable. |
-| Responsive | desktop, tablet portrait/landscape, representative phone, 200% zoom; no blocked action/horizontal page overflow. |
+| Responsive | desktop, tablet portrait/landscape, representative phone, 200% zoom; five-column pack and seat grids shrink below intrinsic image width with no blocked action or horizontal page overflow. |
 | External failure | image 404 preserves selectable card; clipboard denied reveals text; invalid Fabrary contract uses fallback. |
 | Lifecycle | completed room works before +1h and closes at boundary; all-disconnected lobby closes at +30m; all-disconnected paused started room or all-disconnected timer-off started room waiting with no connected drafter closes at +24h; reconnect resets grace; stale cleanup alarm cannot close/resurrect incorrectly. |
 

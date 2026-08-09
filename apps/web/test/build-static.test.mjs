@@ -643,6 +643,49 @@ test("a started room deals the pack onto the same table and clicking a card queu
   assert.deepEqual(queued.payload, { round: 1, pick: 1, cardInstanceId: "r1s1-1" });
 });
 
+test("the room caption stays live without a timer and acceleration reduces the existing bar", async (t) => {
+  const { nodes, world, serve } = openRoomWorld(t);
+  nodes["create-form"].onsubmit({ preventDefault: () => {} });
+  await flush();
+  const socket = world.sockets[0];
+  socket.onopen();
+  const [hello] = socket.sent;
+  serve(socket, "hello_ack", {
+    self: { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }
+  }, { commandId: hello.commandId });
+  serve(socket, "snapshot", {
+    phase: "picking", config: { timers: true }, passwordProtected: false,
+    participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
+    feed: [], self: "p1",
+    draft: {
+      status: "picking", round: 1, pick: 2, passDirection: "left", packSize: 13,
+      seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
+    },
+    deadlineAt: 51_000
+  }, { stateVersion: 2 });
+
+  assert.equal(nodes["deadline-label"].textContent, "Pack 1 · Pick 2 · 0/1 picked");
+  const fullBar = Number(nodes["deadline-bar"].value);
+  serve(socket, "queue_status_changed", { seatId: "seat-1", hasQueued: true }, { stateVersion: 3 });
+  serve(socket, "deadline_changed", {
+    phase: "picking", deadlineAt: 6_000, accelerated: true
+  }, { stateVersion: 4 });
+  assert.equal(nodes["deadline-label"].textContent, "Pack 1 · Pick 2 · 1/1 picked");
+  assert.ok(Number(nodes["deadline-bar"].value) < fullBar / 2,
+    "the five-second confirmation is a remaining sliver of the original clock, not a fresh full bar");
+
+  serve(socket, "deadline_changed", { phase: "picking", deadlineAt: null }, { stateVersion: 5 });
+  assert.equal(nodes["room-deadline"].hidden, false, "untimed picking keeps the live caption");
+  assert.equal(nodes["deadline-bar"].hidden, true, "only the countdown disappears without a deadline");
+  serve(socket, "phase_changed", {
+    phase: "review", status: "review", round: 2, pick: 1, packSize: 14, passDirection: "right",
+    seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
+  }, { stateVersion: 6 });
+  assert.equal(nodes["deadline-label"].textContent, "Pack 1 review");
+  assert.equal(nodes["pack-title"].hidden, false, "the review title is the only visible pack heading");
+  assert.equal(nodes.status.className, "visually-hidden", "the detailed status remains available to screen readers");
+});
+
 test("the page opens at the door: forms and solo start, no table, no results", (t) => {
   const nodes = openBuiltClient(t);
   assert.equal(nodes.rooms.hidden, false, "the create and join forms greet you");

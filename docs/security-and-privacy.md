@@ -110,7 +110,7 @@ Allowed: room code hash, protocol version, command type, safe error code, state 
 
 ## LSS and public-repository boundary
 
-Use the exact third-party-app disclaimer required by current LSS terms and `© Legend Story Studios` by card images/footer [FAB-6]. No FAB/LSS/set logos, copied product backgrounds, or trade dress. The captain accepted proceeding without separate written confirmation, but the terms remain revocable and restrict commercial-entity third-party apps; free/open source does not eliminate that risk. The repository MIT license covers Draft Table's own software only and does not relicense card data, images, names, trademarks, or other LSS property. Material terms drift reopens launch review.
+Before any public release, restore visible use of the exact third-party-app disclaimer required by current LSS terms and `© Legend Story Studios` by card images or in the product footer [FAB-6]; the development shell currently carries neither visible line, while the README retains the full disclaimer. No FAB/LSS/set logos, copied product backgrounds, or trade dress. The captain accepted proceeding without separate written confirmation, but the terms remain revocable and restrict commercial-entity third-party apps; free/open source does not eliminate that risk. The repository MIT license covers Draft Table's own software only and does not relicense card data, images, names, trademarks, or other LSS property. Material terms drift reopens launch review.
 
 ## Threat-focused acceptance cases
 

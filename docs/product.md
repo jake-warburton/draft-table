@@ -6,7 +6,7 @@ External citation IDs in this document resolve in the [research source register]
 
 Draft Table is an unlisted-room browser tool for running a rules-faithful, server-authoritative Flesh and Blood booster draft without accounts, chat, or a built-in deckbuilder. It is a public repository and must remain practical to self-host permanently for $0 on the current Cloudflare free tier. Omens visible-pack probabilities use the captain-approved community recipe documented in [rules-and-collation.md](rules-and-collation.md#captain-approved-community-mvp-recipe); they are not represented as an official Legend Story Studios publication.
 
-This document is the product contract, not an inventory of implemented behavior. See the [README](../README.md) for current implementation status; the MVP outcomes below remain planned. The current static browser shell is fixture-only: it has an accessible deterministic walkthrough with synthetic cards, but no engine or set-omens integration.
+This document is the product contract, not an inventory of implemented behavior. See the [README](../README.md) for current implementation status.
 
 ## MVP outcomes
 
@@ -33,7 +33,7 @@ The permanent creator/host controls:
 | Option | Contract |
 |---|---|
 | Room identity | The auto-assigned eight-character room code of letters and digits; rooms have no chosen names. |
-| Fill empty seats with bots | On by default. Empty lobby positions become bot drafters when the draft starts, so packs circulate like a full pod; off is a humans-only table. |
+| Fill empty seats with bots | A host action that immediately fills empty lobby positions, up to the participant cap, with named bot participants. The legacy `bots` configuration field remains accepted for compatibility but has no effect. |
 | Set | Selector may be visible, but Omens of the Third Age is the only enabled MVP value. |
 | Password | Optional. Never placed in the URL query/path; `Copy link + password` uses the fragment. |
 | Timers | On by default, using the official judge schedule [FAB-2]. |
@@ -60,8 +60,9 @@ Room limit is 16 simultaneous participant identities, of which at most eight are
 - A separate row contains spectator cards.
 - Dragging to an empty seat moves a participant; dragging onto an occupied seat swaps them; dragging between seats and spectators is allowed.
 - Every drag operation has a keyboard equivalent: a `Move` action opens a destination list and announces move/swap results.
-- Starting requires 1–8 occupied seat positions — a table of one exists so a host can try the room out alone. With the bots option on, the remaining positions up to eight become bot drafters at start: they draft uniformly at random with the room's own entropy, queue instantly each pick, and hold no account, name, or connection. Only occupied positions become the initial circular draft ring; unused lobby positions are skipped and receive no packs.
-- Seat order randomizes just before pack generation only while `Randomize at start` remains enabled. The first manual move/swap disables it. `Randomize now` immediately shuffles and disables the pending start shuffle; `Randomize at start` explicitly re-enables it.
+- `Fill empty seats with bots` immediately creates named participants (`Bot 1`, `Bot 2`, and so on) in available seats, stopping at eight seats or the 16-participant cap. Bots draft uniformly at random with room entropy and queue instantly. They never connect or enter the spectator row, but the host may move, swap, or remove each one; moving a spectator onto a bot's seat removes that bot.
+- Starting requires 1–8 occupied seat positions and at least one human — a human-only table of one exists so a host can try the room out alone. The occupied human and bot participants become the initial circular draft ring; unused lobby positions are skipped and receive no packs. A bot retains its named participant identity on the draft board.
+- Seat order randomizes just before pack generation only while `Randomize at start` remains enabled, and bots participate in that shuffle. The first manual move/swap disables it. `Randomize now` immediately shuffles and disables the pending start shuffle; `Randomize at start` explicitly re-enables it.
 
 ### After start
 
@@ -82,11 +83,11 @@ Room limit is 16 simultaneous participant identities, of which at most eight are
 - No other participant, including a spectator watching that POV, receives the selected card identity. They see only `has queued`.
 - At a deadline, the server commits the queued card or uniformly selects a random remaining card if none is queued, regardless of connection state.
 - The final single card in a pack is assigned automatically; the official schedule gives it no pick interval [FAB-2].
-- With timers on, when all readiness-eligible humans have queued and more than five seconds remain, the deadline is shortened once to five seconds from that moment. Picks remain replaceable.
-- With timers off, only connected occupied draft seats gate readiness. Once all of them have queued, the same five-second confirmation starts. Empty/disconnected seats do not block and receive uniform random fallback at confirmation. If no drafting seat is connected, no confirmation starts; when every participant is disconnected, this waiting state uses the 24-hour started-draft cleanup period rather than looping autonomously.
-- Host pause freezes an existing pick/review deadline; a timer-off pick phase may instead have no deadline to freeze. Queues may still be changed while paused. Resume reconstructs an existing remaining duration and then applies any five-second acceleration condition, but creates a timer-off deadline only for a complete non-empty connected readiness set.
+- With timers on, when all readiness-eligible humans have queued and more than five seconds remain, the one server deadline is shortened once to five seconds from that moment and broadcast as an acceleration. Picks remain replaceable, and clients reduce the existing progress bar rather than presenting a new five-second timer.
+- With timers off, only connected occupied human draft seats gate readiness. Once all of them have queued—or a disconnect leaves the remaining connected humans all queued—the round commits immediately through the normal resolution path. Empty/disconnected seats do not block and receive uniform random fallback. If no human drafting seat is connected, the draft does not advance; when every participant is disconnected, this waiting state uses the 24-hour started-draft cleanup period rather than looping autonomously.
+- Host pause freezes an existing pick/review deadline; a timer-off pick phase has no deadline to freeze. Queues may still be changed while paused. Resume reconstructs only an existing remaining duration and applies the timed five-second acceleration condition when appropriate.
 - Reviews between packs 1–2 and 2–3 last one minute [FAB-2]. They occur even if pick timers are disabled.
-- The timer trends continuously from white to red by elapsed percentage and also exposes text/icon/progress semantics.
+- During picks, the live caption reads `Pack R · Pick P · X/Y picked`; during review it reads `Pack N review`. The caption remains visible in untimed rooms, while the countdown appears only when a deadline exists and trends continuously from white to red by elapsed percentage.
 
 ## Spectators
 

@@ -438,8 +438,28 @@ test("a disconnect shrinks the table's patience to the ones still here", async (
   const snapshot = lobby.storage.map.get("room");
   assert.equal(snapshot.deadlineAt, CREATED_AT + CONFIRMATION_SECONDS * 1000,
     "everyone still here has queued, so the pick closes");
+  const changed = frames(lobby.host, "deadline_changed").at(-1);
+  assert.deepEqual(changed.payload, {
+    phase: "picking", deadlineAt: snapshot.deadlineAt, accelerated: true
+  }, "a disconnect that completes readiness announces the same accelerated server clock");
   const seat = snapshot.draft.seats.find((entry) => entry.occupantId === lobby.guestId);
   assert.equal(seat.connected, false, "the seat notes the absence and is never vacated");
+});
+
+test("with timers off, a disconnect that completes readiness commits immediately", async () => {
+  const lobby = await openLobby({ timers: false });
+  await startDraft(lobby);
+  const hostView = privateViews(lobby.host)[0].payload;
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: 1, cardInstanceId: hostView.pack.cards[0].instanceId
+  }));
+  assert.equal(lobby.storage.map.get("room").draft.pick, 1, "the connected guest is still needed");
+
+  lobby.guest.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.guest);
+  const advanced = lobby.storage.map.get("room");
+  assert.equal(advanced.draft.pick, 2, "shrinking readiness commits through the same resolve path");
+  assert.equal(advanced.deadlineAt, null, "no hidden confirmation clock was introduced");
 });
 
 test("a drafter reconnecting mid-draft gets the draft back, not a lobby", async () => {
@@ -707,7 +727,7 @@ test("twenty-four dealt packs are globally unique and a full draft accounts for 
   assert.equal(new Set(picked).size, 24 * PACK_SIZE, "every dealt card ends in exactly one pool");
 });
 
-test("bots off is a humans-only table, exactly as before", async () => {
+test("the accepted bots config is inert until the host fills seats", async () => {
   const lobby = await openLobby();
   await startDraft(lobby);
   const snapshot = lobby.storage.map.get("room");

@@ -16,7 +16,7 @@ External citation IDs resolve in the [research source register](research.md#sour
 ### 1. Landing and create/join
 
 - `Create room` and `Join room` are the primary actions.
-- Creating asks for optional password and the table options; the room's identity is its auto-assigned code, and the bots toggle lives on the seat screen where its effect is visible. Omens is the only enabled set.
+- Creating asks for optional password and the table options; the room's identity is its auto-assigned code, and `Fill empty seats with bots` is an immediate host action on the seat screen. Omens is the only enabled set.
 - Joining from a share URL shows the generated temporary name in an editable field before submitting.
 - A fragment password is read locally and never echoed on screen by default. After the first authentication attempt, remove it with `history.replaceState`.
 - Errors distinguish room not found/expired, wrong password, participant limit, spectators disabled, and incompatible protocol.
@@ -36,14 +36,9 @@ The start area states occupied drafter count and blockers. Pending start-time ra
 
 ### 3. Draft pick
 
-Recommended document order:
+The multiplayer table gives the cards maximum space: masthead/footer chrome, the table heading, and the ordinary round/pick heading are absent. Connection status and the leave action live in the sidebar; the pick status remains available to assistive technology without occupying visible space. The review title remains visible. Solo mode retains its heading because it has no server-clock caption.
 
-1. room/phase heading and connection status;
-2. timer and pause state;
-3. seat strip with queued/not-queued state and pass direction;
-4. current pack heading and card buttons;
-5. own pool (or explicit hidden message);
-6. status feed.
+The sidebar carries the live pack/pick/queued caption, optional countdown, seat strip, connection state, leave action, and bounded status feed. The main column carries the current pack and own pool (or explicit hidden message).
 
 Every card is a native button in a semantic list. Its accessible name includes card name, pitch, cost when present, type, and treatment. The image uses empty alt text when the same information is in the button label. Tab traverses cards and controls; Enter queues the focused card. `aria-pressed=true`, a check icon, border/shape change, and visible `Queued` text identify the local provisional choice. Selecting another atomically updates both buttons and announces the new choice.
 
@@ -53,8 +48,9 @@ Image failure leaves a fixed-aspect placeholder containing the card name. The us
 
 ### 4. Timer and pause
 
-- Render an absolute server deadline locally with a `progress` element or equivalent `role=progressbar`, visible seconds, and a clock/urgency icon.
-- White-to-red interpolation is supplemental. Add persistent text (`Time remaining`) and non-colour urgency states (`Half time`, `Final 10 seconds`, `Final 5 seconds`).
+- Render an absolute server deadline locally with a `progress` element or equivalent `role=progressbar`, visible seconds, and a clock/urgency icon. A server acceleration reduces that same bar to the remaining sliver; it never starts a fresh five-second bar.
+- Keep the caption visible during picking and review even without pick timers: `Pack R · Pick P · X/Y picked` or `Pack N review`, using middle dots in the picking caption. Show the countdown only while a deadline exists.
+- White-to-red interpolation is supplemental. Add non-colour urgency states (`Half time`, `Final 10 seconds`, `Final 5 seconds`).
 - Avoid announcing every animation frame. Use a polite live region only at meaningful thresholds and pause/resume/deadline.
 - `prefers-reduced-motion: reduce` removes sweeping, pulse, card movement, and drag animations; the numeric/progress state still changes.
 - Pause displays a prominent `Paused` heading/icon and frozen time. Card queue changes remain usable. Only the connected host sees pause/resume controls.
@@ -97,7 +93,7 @@ Show room expiry as `Available until <local time>` and announce terminal closure
 
 - Desktop: seat strip and pack/pool columns can coexist.
 - Tablet: pack stays primary; pool collapses below or into a labelled disclosure when allowed.
-- Phone: one-column pack, compact seat status, sticky timer/queued summary, and no loss of commands. Seat arrangement may switch from spatial board to ordered destination controls.
+- Phone: the five-column pack remains fluid within the viewport, with zero-minimum tracks/cards so intrinsic image width cannot cause page overflow; use compact seat status and no loss of commands. Seat arrangement may switch from spatial board to ordered destination controls.
 - Test portrait/landscape tablet dimensions and zoom to 200% without obscured controls.
 
 ## Status and live regions

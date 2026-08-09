@@ -22,6 +22,16 @@ test("the shell deals no invented material", () => {
   assert.doesNotMatch(html, /invented fixtures|placeholder/i, "the shell no longer deals invented material");
 });
 
+test("the multiplayer shell removes page chrome above and below the cards", () => {
+  const html = read("index.html");
+  assert.doesNotMatch(html, /class="masthead"|id="about"|Around the table<|Time remaining/,
+    "masthead, visible story heading, timer label, and footer stay out of the card surface");
+  assert.match(html, /<p id="room-status"[^>]*hidden>/,
+    "connection status starts hidden in the sidebar rather than taking space above the cards");
+  assert.match(html, /<p id="room-controls"[^>]*hidden><button id="room-leave"/,
+    "the room exit lives in the sidebar");
+});
+
 test("the shell blocks every origin except the one official image host", () => {
   const html = read("index.html");
   const policy = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html);
@@ -89,6 +99,13 @@ test("the stylesheet deals the pack five to a row and stacks the pool into piles
   const css = read("styles.css");
   assert.match(css, /\.cards\s*{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/,
     "a fresh fourteen-card pack reads as rows of five that shrink with the window, never past it");
+  assert.match(css, /\.card\s*{[^}]*min-width:\s*0/,
+    "intrinsic card art cannot establish a minimum wider than its grid track");
+  for (const selector of ["#lobby-seats", ".table-board"]) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    assert.match(css, new RegExp(`${escaped}\\s*\\{[^}]*grid-template-columns:\\s*repeat\\(4,\\s*minmax\\(0,\\s*1fr\\)\\)`),
+      `${selector} uses zero-minimum seat tracks`);
+  }
   assert.match(css, /\.pool-card:not\(:last-child\)\s*{[^}]*aspect-ratio:\s*3760\s*\/\s*526/,
     "every covered card is a clipped strip exactly a tenth of a card tall");
   assert.match(css, /\.pool-card:not\(:last-child\)\s*{[^}]*overflow:\s*hidden/,

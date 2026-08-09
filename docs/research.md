@@ -87,7 +87,7 @@ The current LSS asset terms state [FAB-6]:
 - third-party service/rules apps and related APIs may be created subject to the document, must carry its specified non-affiliation/property disclaimer, cannot be directly monetized without permission, and may not be created by a commercial entity;
 - FAB/LSS logos must not be used in third-party applications and passing off is prohibited.
 
-Draft Table therefore uses no FAB/LSS/set logos or copied trade dress, includes the full concise disclaimer in the README and product footer, is free, and treats these permissions as revocable. Public self-hosters remain responsible for their own compliance. The captain accepted proceeding under these currently published terms without requiring separate written confirmation; any material terms change reopens the launch review.
+Draft Table therefore uses no FAB/LSS/set logos or copied trade dress, is free, and treats these permissions as revocable. The current disclaimer and browser-release attribution boundary is owned by [security and privacy](security-and-privacy.md#lss-and-public-repository-boundary). Public self-hosters remain responsible for their own compliance. The captain accepted proceeding under these currently published terms without requiring separate written confirmation; any material terms change reopens the launch review.
 
 ## Fabrary export/import research
 

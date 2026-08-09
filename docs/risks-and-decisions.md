@@ -34,9 +34,9 @@ External citation IDs resolve in the [research source register](research.md#sour
 
 ### DT-5 — timer-off readiness accepted
 
-- Only connected occupied drafting seats gate the five-second confirmation.
+- Only connected occupied human drafting seats gate untimed readiness; bots are already queued.
 - Empty/disconnected seats do not block and receive uniform random fallback at commit.
-- A timer-off pick phase has no deadline until a complete, non-empty connected readiness set starts its five-second confirmation, including after resume. If no drafting seat is connected, do not start an autonomous confirmation loop. Existing timer-on deadlines continue; an all-disconnected timer-off started draft uses the accepted 24-hour started-draft cleanup period.
+- A complete, non-empty readiness set commits immediately through the same resolution path as the deadline alarm, including when a disconnect completes readiness. Timer-off picking has no deadline or hidden five-second confirmation. If no human drafting seat is connected, do not start an autonomous loop. Existing timer-on deadlines continue; an all-disconnected timer-off started draft uses the accepted 24-hour started-draft cleanup period.
 
 ### DT-6 — vacated-seat queue accepted
 
