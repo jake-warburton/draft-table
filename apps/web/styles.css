@@ -559,6 +559,16 @@ h2 {
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.55);
 }
 
+/* The finished table is the lobby's grid, frozen; the seat that plays you first stays lit. */
+#final-seats li.seat-opposite {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+#final-note {
+  margin: 0.75rem 0 0;
+}
+
 /* ---------- The Fabrary hand-off. ---------- */
 
 #export-list {
@@ -609,6 +619,7 @@ h2 {
   font-size: 0.85rem;
 }
 
+#final-seats,
 #lobby-seats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -619,6 +630,7 @@ h2 {
   counter-reset: seat;
 }
 
+#final-seats li,
 #lobby-seats li {
   min-width: 0;
   min-height: 4.4rem;
@@ -630,6 +642,7 @@ h2 {
   counter-increment: seat;
 }
 
+#final-seats li::before,
 #lobby-seats li::before {
   content: "Seat " counter(seat);
   display: block;
@@ -640,6 +653,7 @@ h2 {
   color: var(--soft);
 }
 
+#final-seats li:has(.seat-name),
 #lobby-seats li:has(.seat-name),
 .table-board li:has(.board-name:not(:only-child)) {
   border-style: solid;

@@ -127,6 +127,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const lobby = el("#room-lobby");
   const codeLabel = el("#room-code");
   const passwordLabel = el("#room-password");
+  const finalSection = el("#final-table");
+  const finalSeats = el("#final-seats");
+  const finalNote = el("#final-note");
   const share = el("#room-share");
   const seatList = el("#lobby-seats");
   const spectatorList = el("#lobby-spectators");
@@ -293,6 +296,65 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     };
   };
 
+  /**
+   * The live handlers the lobby passes into the seat grid. Their absence is the other prop:
+   * a grid built without them renders the same rows immutable - no drags, no pickers, no drops.
+   */
+  interface SeatGridInteractive {
+    readonly hosting: boolean;
+    readonly openToSelf: (position: number) => boolean;
+    readonly focusedOn: string | null;
+    readonly refocus: { picker: HTMLElement | null };
+    readonly selfId: string | null;
+  }
+
+  interface SeatGridProps {
+    readonly seats: readonly (PublicParticipant | null)[];
+    readonly interactive?: SeatGridInteractive;
+    /** The viewer's own seat, marked "(you)"; the caller decides, the component only paints. */
+    readonly youSeat?: number | null;
+    /** The one highlighted seat, chosen entirely by the caller - never computed in here. */
+    readonly highlightSeat?: number | null;
+  }
+
+  /** One row of the seat grid, shared by the lobby, its spectator rail, and the final table. */
+  const seatRow = (
+    occupant: PublicParticipant | null, position: number | null, props: SeatGridProps
+  ): HTMLElement => {
+    const item = document.createElement("li");
+    item.className = ["seat-row",
+      position !== null && position === props.youSeat ? "seat-you" : "",
+      position !== null && position === props.highlightSeat ? "seat-opposite" : ""
+    ].filter((part) => part !== "").join(" ");
+    if (occupant === null) {
+      item.textContent = "Empty seat";
+    } else {
+      const name = document.createElement("span");
+      name.className = "seat-name";
+      name.textContent = `${participantLabel(occupant)}${
+        position !== null && position === props.youSeat ? " (you)" : ""}`;
+      item.append(name);
+      const live = props.interactive;
+      // The host handles every row; a player handles exactly one - their own. No handlers
+      // arrive at all on an immutable grid.
+      if (live !== undefined && (live.hosting || occupant.id === live.selfId)) {
+        draggableRow(item, occupant);
+        const picker = seatPicker(occupant, live.hosting, live.openToSelf);
+        if (occupant.id === live.focusedOn) live.refocus.picker = picker;
+        item.append(picker);
+      }
+    }
+    const live = props.interactive;
+    if (live !== undefined && position !== null && (live.hosting || live.openToSelf(position))) {
+      dropTarget(item, position);
+    }
+    return item;
+  };
+
+  /** The seat grid, prop-driven: the same component whether it is the lobby or a frozen table. */
+  const seatGridRows = (props: SeatGridProps): HTMLElement[] =>
+    props.seats.map((occupant, position) => seatRow(occupant, position, props));
+
   /** What the lobby rows are built from; while it holds still, the rows are left alone. */
   let lobbySeating = "";
 
@@ -322,36 +384,16 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       const holder = seated.get(position);
       return holder === undefined || holder.bot === true;
     };
-    const row = (occupant: PublicParticipant): HTMLElement => {
-      const item = document.createElement("li");
-      const name = document.createElement("span");
-      name.className = "seat-name";
-      name.textContent = participantLabel(occupant);
-      item.append(name);
-      // The host handles every row; a player handles exactly one - their own.
-      if (hosting || occupant.id === state?.selfId) {
-        draggableRow(item, occupant);
-        const picker = seatPicker(occupant, hosting, openToSelf);
-        if (occupant.id === focusedOn) refocus.picker = picker;
-        item.append(picker);
-      }
-      return item;
+    const interactive: SeatGridInteractive = {
+      hosting, openToSelf, focusedOn, refocus, selfId: state.selfId
     };
 
-    seatList.replaceChildren(...Array.from({ length: LOBBY_SEAT_COUNT }, (unused, position) => {
-      const occupant = seated.get(position);
-      let item: HTMLElement;
-      if (occupant === undefined) {
-        item = document.createElement("li");
-        item.textContent = "Empty seat";
-      } else {
-        item = row(occupant);
-      }
-      if (hosting || openToSelf(position)) dropTarget(item, position);
-      return item;
+    seatList.replaceChildren(...seatGridRows({
+      seats: Array.from({ length: LOBBY_SEAT_COUNT }, (unused, position) => seated.get(position) ?? null),
+      interactive
     }));
     spectatorList.replaceChildren(...state.participants.filter((entry) => entry.seat === null)
-      .map((entry) => row(entry)));
+      .map((entry) => seatRow(entry, null, { seats: [], interactive })));
     dropTarget(spectatorList, "spectators");
     refocus.picker?.focus();
   };
@@ -486,6 +528,35 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     // The room lets itself out within the hour regardless.
     sideExportControl.hidden = !complete || pool === null;
     leaveControl.hidden = complete && pool !== null;
+
+    // The finished screen also shows the table one last time: the same seat component the
+    // lobby uses, frozen, with the drafter's round-one opponent lit - opposite seats pair
+    // first (Seat 1 plays 5, 2 plays 6, 3 plays 7, 4 plays 8).
+    finalSection.hidden = !complete;
+    if (complete) {
+      const byId = new Map(state.participants.map((entry) => [entry.id, entry]));
+      const finalSeatOccupants = state.seats.map((seat) => {
+        if (seat.participantId === null) return null;
+        return byId.get(seat.participantId) ?? Object.freeze({
+          id: seat.participantId, name: "A drafter", host: false, connected: true,
+          seat: null, bot: seat.bot === true
+        });
+      });
+      const youSeat = state.seats.findIndex((seat) => seat.participantId === state?.selfId);
+      const highlightSeat = youSeat >= 0 && state.seats.length % 2 === 0
+        ? (youSeat + state.seats.length / 2) % state.seats.length
+        : null;
+      finalSeats.replaceChildren(...seatGridRows({
+        seats: finalSeatOccupants,
+        youSeat: youSeat >= 0 ? youSeat : null,
+        highlightSeat
+      }));
+      const opponent = highlightSeat === null ? null : finalSeatOccupants[highlightSeat] ?? null;
+      finalNote.hidden = opponent === null;
+      finalNote.textContent = opponent === null
+        ? ""
+        : `${opponent.name} plays you first: opposite seats pair for round one.`;
+    }
   };
 
   /** New rounds are announced once each; the counter only ever climbs. */
@@ -718,8 +789,10 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     packSection.hidden = true;
     poolSection.hidden = true;
     exportRegion.hidden = true;
+    finalSection.hidden = true;
     packRegion.replaceChildren();
     poolRegion.replaceChildren();
+    finalSeats.replaceChildren();
     reviewHeading.hidden = true;
     statusRegion.className = "";
     client?.stop("done");

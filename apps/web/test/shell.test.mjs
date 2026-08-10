@@ -62,7 +62,7 @@ test("the shell keeps labelled regions and one live status region", () => {
   assert.match(html, /aria-labelledby="pool-title"/);
   for (const id of ["pack", "status", "pool", "pool-grouping", "pool-count", "review-heading", "review-pack", "export", "export-link", "export-list", "export-copy", "export-status",
     "rooms", "room-status", "room-forms", "create-form", "create-name", "create-timers", "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name", "join-password", "join-room",
-    "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "pack-section", "pool-section", "room-controls", "room-export", "card-preview"]) {
+    "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "pack-section", "pool-section", "room-controls", "room-export", "card-preview", "final-table", "final-seats", "final-note"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.match(html, /<span id="review-heading" hidden>Pack <span id="review-pack">1<\/span> review<\/span>/,

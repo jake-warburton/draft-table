@@ -70,7 +70,7 @@ const openBuiltClient = (t, options = {}) => {
     "join-password", "join-room", "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators",
     "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar",
     "deadline-seconds", "pack-section", "pool-section", "room-controls",
-    "room-story", "room-feed", "card-preview", "room-export"];
+    "room-story", "room-feed", "card-preview", "room-export", "final-table", "final-seats", "final-note"];
   const nodes = Object.fromEntries(ids.map((id) => [id, new Element("div")]));
   const previousDocument = globalThis.document;
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -635,6 +635,96 @@ test("a completed room keeps its finish name across results renders", async (t) 
   serve(socket, "room_closed", { reason: "expired" }, { stateVersion: 3 });
   assert.equal(nodes["room-export"].hidden, true, "ending the room puts its export away");
   assert.equal(nodes["room-leave"].hidden, false, "ending the room restores the ordinary Leave control");
+  assert.equal(nodes["final-table"].hidden, true, "the frozen table leaves with the room");
+});
+
+test("the finished screen freezes the table and lights the seat that plays you first", async (t) => {
+  const { nodes, world, serve } = openRoomWorld(t);
+  nodes["create-form"].onsubmit({ preventDefault: () => {} });
+  await flush();
+  const socket = world.sockets[0];
+  socket.onopen();
+  const [hello] = socket.sent;
+  serve(socket, "hello_ack", { self: { id: "p1", name: "Jake", host: true, connected: true, seat: 2 } }, { commandId: hello.commandId });
+  const bots = Array.from({ length: 6 }, (unused, index) => ({
+    id: `b${index}`, name: `Bot ${index + 1}`, host: false, connected: false,
+    seat: [0, 1, 3, 4, 5, 7][index], bot: true
+  }));
+  serve(socket, "snapshot", {
+    phase: "complete", config: {}, passwordProtected: false,
+    participants: [
+      { id: "p1", name: "Jake", host: true, connected: true, seat: 2 },
+      { id: "p2", name: "Mate", host: false, connected: true, seat: 6 },
+      ...bots
+    ],
+    feed: [], self: "p1",
+    draft: {
+      status: "complete", round: 3, pick: 14, passDirection: "left", packSize: 0,
+      seats: [
+        { seatId: "s0", participantId: "b0", bot: true, connected: false, hasQueued: false },
+        { seatId: "s1", participantId: "b1", bot: true, connected: false, hasQueued: false },
+        { seatId: "s2", participantId: "p1", connected: true, hasQueued: false },
+        { seatId: "s3", participantId: "b2", bot: true, connected: false, hasQueued: false },
+        { seatId: "s4", participantId: "b3", bot: true, connected: false, hasQueued: false },
+        { seatId: "s5", participantId: "b4", bot: true, connected: false, hasQueued: false },
+        { seatId: "s6", participantId: "p2", connected: true, hasQueued: false },
+        { seatId: "s7", participantId: "b5", bot: true, connected: false, hasQueued: false }
+      ]
+    },
+    deadlineAt: null
+  }, { stateVersion: 2 });
+  serve(socket, "private_pack_pool", { seatId: "s2", pack: null, pool: servedPool(42), queued: null }, { stateVersion: 2 });
+
+  assert.equal(nodes["final-table"].hidden, false, "the finished screen shows the table one last time");
+  const rows = nodes["final-seats"].children;
+  assert.equal(rows.length, 8, "every seat of the pod, in ring order");
+  assert.ok(rows.every((row) => row.attributes.draggable === undefined
+    && row.children.every((child) => child.tag !== "select")
+    && row.ondrop === undefined),
+    "the frozen table is immutable: no drags, no pickers, no drops");
+  assert.equal(rows[2].textContent, "Jake (host) (you)", "the drafter's own seat is marked");
+  assert.ok(rows[2].className.includes("seat-you"));
+  assert.equal(rows[6].className, "seat-row seat-opposite",
+    "seat 3 plays seat 7: opposite seats pair for round one");
+  assert.equal(rows[6].textContent, "Mate");
+  assert.equal(rows.filter((row) => row.className.includes("seat-opposite")).length, 1,
+    "exactly one seat is lit");
+  assert.match(nodes["final-note"].textContent, /^Mate plays you first/);
+  assert.equal(nodes["final-note"].hidden, false);
+});
+
+test("a watcher's finished table lights nobody, because nobody plays the rail", async (t) => {
+  const { nodes, world, serve } = openRoomWorld(t);
+  nodes["create-form"].onsubmit({ preventDefault: () => {} });
+  await flush();
+  const socket = world.sockets[0];
+  socket.onopen();
+  const [hello] = socket.sent;
+  serve(socket, "hello_ack", { self: { id: "sp", name: "Watcher", host: false, connected: true, seat: null } }, { commandId: hello.commandId });
+  serve(socket, "snapshot", {
+    phase: "complete", config: {}, passwordProtected: false,
+    participants: [
+      { id: "sp", name: "Watcher", host: false, connected: true, seat: null },
+      { id: "p1", name: "Jake", host: true, connected: true, seat: 0 },
+      { id: "p2", name: "Mate", host: false, connected: true, seat: 1 }
+    ],
+    feed: [], self: "sp",
+    draft: {
+      status: "complete", round: 3, pick: 14, passDirection: "left", packSize: 0,
+      seats: [
+        { seatId: "s0", participantId: "p1", connected: true, hasQueued: false },
+        { seatId: "s1", participantId: "p2", connected: true, hasQueued: false }
+      ]
+    },
+    deadlineAt: null
+  }, { stateVersion: 2 });
+
+  assert.equal(nodes["final-table"].hidden, false, "the watcher sees the frozen table too");
+  const rows = nodes["final-seats"].children;
+  assert.equal(rows.length, 2);
+  assert.ok(rows.every((row) => !row.className.includes("seat-opposite") && !row.className.includes("seat-you")),
+    "no seat is theirs, so no seat is lit");
+  assert.equal(nodes["final-note"].hidden, true, "and the pairing note stays quiet");
 });
 
 test("a live room offers its invite link - the page's own address with the password aboard", async (t) => {
