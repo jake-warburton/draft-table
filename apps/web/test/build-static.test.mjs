@@ -687,10 +687,52 @@ test("the finished screen freezes the table and lights the seat that plays you f
   assert.equal(rows[6].className, "seat-row seat-opposite",
     "seat 3 plays seat 7: opposite seats pair for round one");
   assert.equal(rows[6].textContent, "Mate");
+  assert.equal(rows[0].textContent, "🤖 Bot 1", "bots keep their icon on the frozen table");
   assert.equal(rows.filter((row) => row.className.includes("seat-opposite")).length, 1,
     "exactly one seat is lit");
   assert.match(nodes["final-note"].textContent, /^Mate plays you first/);
   assert.equal(nodes["final-note"].hidden, false);
+});
+
+test("an odd finished pod has no opponent highlight because it has no clean opposite", async (t) => {
+  const { nodes, world, serve } = openRoomWorld(t);
+  nodes["create-form"].onsubmit({ preventDefault: () => {} });
+  await flush();
+  const socket = world.sockets[0];
+  socket.onopen();
+  const [hello] = socket.sent;
+  serve(socket, "hello_ack", {
+    self: { id: "p1", name: "Jake", host: true, connected: true, seat: 0 }
+  }, { commandId: hello.commandId });
+  serve(socket, "snapshot", {
+    phase: "complete", config: {}, passwordProtected: false,
+    participants: [
+      { id: "p1", name: "Jake", host: true, connected: true, seat: 0 },
+      { id: "p2", name: "Mate", host: false, connected: true, seat: 1 },
+      { id: "b1", name: "Bot 1", host: false, connected: false, seat: 2, bot: true }
+    ],
+    feed: [], self: "p1",
+    draft: {
+      status: "complete", round: 3, pick: 14, passDirection: "left", packSize: 0,
+      seats: [
+        { seatId: "s0", participantId: "p1", connected: true, hasQueued: false },
+        { seatId: "s1", participantId: "p2", connected: true, hasQueued: false },
+        { seatId: "s2", participantId: "b1", bot: true, connected: false, hasQueued: false }
+      ]
+    },
+    deadlineAt: null
+  }, { stateVersion: 2 });
+  serve(socket, "private_pack_pool", {
+    seatId: "s0", pack: null, pool: servedPool(42), queued: null
+  }, { stateVersion: 2 });
+
+  const rows = nodes["final-seats"].children;
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].textContent, "Jake (host) (you)");
+  assert.ok(rows.every((row) => !row.className.includes("seat-opposite")),
+    "an odd ring cannot pair any seat with an opposite");
+  assert.equal(nodes["final-note"].hidden, true);
+  assert.equal(nodes["final-note"].textContent, "");
 });
 
 test("a watcher's finished table lights nobody, because nobody plays the rail", async (t) => {
@@ -1302,4 +1344,3 @@ test("the board names a bot seat as a bot and marks its picks", async (t) => {
     ["Drafter 1picking…", "🤖 Botpicked"],
     "a bot is named a bot, never an empty seat, and never away");
 });
-

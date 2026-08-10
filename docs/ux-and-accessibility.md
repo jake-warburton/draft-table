@@ -74,6 +74,8 @@ Display a persistent `Spectating` role label and a labelled player selector. Cha
 
 ### 7. Completion
 
+Above the face-up pool, show the final draft ring with the same seat rows used in the lobby, but without drag, drop, picker, or removal controls. Preserve final ring order and bot icons, and mark the viewing drafter's seat `(you)`. For an even-sized pod, accent the seat opposite that drafter and name the opponent below the table: opposite seats pair in round one, so at eight seats 1 plays 5, 2 plays 6, 3 plays 7, and 4 plays 8. A spectator sees the unaccented table, and an odd-sized pod has no opponent accent or note. Hide this frozen table when the room ends and the forms-only door returns.
+
 Show the pool and a results section accessibly named `Take your pool to Fabrary`, but no visible section heading or explanatory paragraphs. Keep only the `Open a pre-filled import in Fabrary` link, the selectable copyable list, and its copy control [FABR-1][FABR-2]. Both export forms carry the same padded local finish-time name, for example `Draft Table 2026-08-09 21:47`. On copy success announce `Copied`; on denial select the list and tell the drafter to copy it manually.
 
 In a completed room, replace the sidebar's `Leave the room` button with a primary blue `Export to Fabrary` link below the status feed. It opens the same pre-filled URL, including the same finish-time name, as the results link. Every other room phase shows `Leave the room`; ending the room restores it. A completed room deliberately has no leave control and expires within one hour.
