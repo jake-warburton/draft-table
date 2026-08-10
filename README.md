@@ -267,7 +267,9 @@ What it does own is turning away traffic a room object should never have to see,
 
 Two habits run all the way through it. A refusal never repeats the request back - a create body may carry a room password and a code is an unlisted address, so neither reaches a response body, a header, or a status line. And a socket upgrade is forwarded exactly as it arrived rather than rebuilt, because an upgrade does not survive being rebuilt; the object learns its own code when it is initialized and never needs it handed back.
 
-Not there yet: the per-room and per-network rate limits [security and privacy](docs/security-and-privacy.md#room-codes-and-abuse) calls for, and the optional `GET /api/health`. The router refuses malformed traffic cheaply, but it does not yet refuse repeated traffic.
+`GET /api/health` is the one deliberately public route (approved 2026-08-10): a stateless heartbeat for uptime monitors, answering without an Origin because monitors have none to offer, never waking a room object. The room object also writes anonymous usage facts to a Workers Analytics Engine dataset - event names and numbers only (rooms created, joins, drafts started and completed with seat counts and room age), never a room code, display name, or credential - so the Cloudflare dashboard can answer how many drafts happen without any script, cookie, or beacon in the page.
+
+Not there yet: the per-room and per-network rate limits [security and privacy](docs/security-and-privacy.md#room-codes-and-abuse) calls for. The router refuses malformed traffic cheaply, but it does not yet refuse repeated traffic.
 
 ## The room object
 

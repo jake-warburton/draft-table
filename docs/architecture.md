@@ -123,7 +123,7 @@ Minimal dynamic routes:
 
 - `POST /api/rooms` - create code and initialize one room.
 - `GET /api/rooms/:code/socket` with `Upgrade: websocket` - validate shape/rate limits, route to object; password is not in the WebSocket upgrade URL.
-- optional `GET /api/health` - static/simple version response only if operationally useful.
+- `GET /api/health` - the stateless uptime heartbeat, deliberately public and origin-exempt (approved 2026-08-10); it reads nothing and never wakes a room object.
 
 Everything else is a static asset/SPA fallback. Reject oversized/malformed requests before Durable Object routing so invalid traffic does not consume both Worker and DO requests [CF-6].
 

@@ -196,6 +196,21 @@ const route = async (request: Request, env: RouterEnv): Promise<Response> => {
     return assets.fetch(request);
   }
 
+  // The one deliberately public route: an uptime monitor's heartbeat. It reads nothing, says
+  // nothing about any room, and skips the same-origin gate because a monitor has no Origin to
+  // offer. Its earlier deliberate absence was reversed with approval on 2026-08-10.
+  if (path === "/api/health") {
+    if (request.method !== "GET") return refuse(405, "method_not_allowed", { allow: "GET" });
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      }
+    });
+  }
+
   // A missing room binding is a broken deployment. There is no separate check for it because the
   // call into the object below already throws, and both routes answer that as our own failure.
   if (path === "/api/rooms") {

@@ -65,6 +65,11 @@ export interface RoomTools {
   upgradeResponse(client: unknown): Response;
 }
 
+/** The slice of a Workers Analytics Engine dataset the room writes anonymous usage facts to. */
+export interface UsageDataset {
+  writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void;
+}
+
 /** A lobby with nobody connected is deleted this long after creation or its last disconnect. */
 export const LOBBY_ABANDONMENT_MS = 30 * 60 * 1000;
 
@@ -333,11 +338,26 @@ export class RoomObject {
   private readonly state: RoomStateSlice;
   private readonly storage: RoomStorageSlice;
   private readonly tools: RoomTools;
+  private readonly usage: UsageDataset | null;
 
-  constructor(state: RoomStateSlice, _env: unknown = undefined, tools: RoomTools = realTools) {
+  constructor(state: RoomStateSlice, env: unknown = undefined, tools: RoomTools = realTools) {
     this.state = state;
     this.storage = state.storage;
     this.tools = tools;
+    this.usage = (env as { USAGE?: UsageDataset } | undefined)?.USAGE ?? null;
+  }
+
+  /**
+   * One anonymous usage fact to the analytics dataset: an event name and numbers, never a room
+   * code, a name, or a credential. The binding is optional and a refusal costs nothing, because
+   * usage counting is a courtesy the room must never fail for.
+   */
+  private record(event: string, doubles: readonly number[] = []): void {
+    try {
+      this.usage?.writeDataPoint({ blobs: [event], doubles: [...doubles] });
+    } catch {
+      // Counting is best-effort by design.
+    }
   }
 
   /**
@@ -429,6 +449,7 @@ export class RoomObject {
     // Storage first, then the alarm that reaps a lobby nobody ever joins, then the answer.
     await this.storage.put("room", snapshot);
     await this.storage.setAlarm(snapshot.abandonAt as number);
+    this.record("room_created");
 
     return new Response(JSON.stringify({ code: codeSegment, hostClaim }), {
       status: 201,
@@ -1019,6 +1040,10 @@ export class RoomObject {
     };
     await this.storage.put("room", updated);
     if (deadlineAt !== null) await this.storage.setAlarm(deadlineAt);
+    this.record("draft_started", [
+      draft.seats.filter((seat) => seat.controller === "human").length,
+      draft.seats.filter((seat) => seat.controller === "bot").length
+    ]);
 
     this.send(socket, updated.stateVersion, "ack", { applied: true }, command.commandId);
     // The story precedes its consequence: "started the draft" must land before the phase
@@ -1377,6 +1402,7 @@ export class RoomObject {
         seat
       };
       participants = [...room.participants, self];
+      this.record("participant_joined", [seat === null ? 0 : 1]);
     }
 
     // A returning drafter's seat hears they are back; the ring itself never changes.
@@ -1676,6 +1702,9 @@ export class RoomObject {
     };
     await this.storage.put("room", updated);
     if (updated.deadlineAt !== null) await this.storage.setAlarm(updated.deadlineAt);
+    if (finished) {
+      this.record("draft_completed", [next.seats.length, now - room.createdAt]);
+    }
     this.announcePhase(updated);
     this.announceFeed(room, updated);
     this.sendAllPrivateViews(updated);

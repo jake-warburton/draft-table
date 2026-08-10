@@ -61,7 +61,9 @@ test("the permanent README notice and integrated product contracts remain explic
   assert.match(readme, /## Room routes[\s\S]*`POST \/api\/rooms`[\s\S]*`GET \/api\/rooms\/<code>\/socket` with `Upgrade: websocket`/);
   assert.match(readme, /a bad request forwarded to an object spends two of the day's requests instead of one/);
   assert.match(readme, /an upgrade does not survive being rebuilt/);
-  assert.match(readme, /Not there yet: the per-room and per-network rate limits[\s\S]*optional `GET \/api\/health`[\s\S]*does not yet refuse repeated traffic/);
+  assert.match(readme, /`GET \/api\/health` is the one deliberately public route \(approved 2026-08-10\)/,
+    "the reversed health decision stays recorded where the route is described");
+  assert.match(readme, /Not there yet: the per-room and per-network rate limits[\s\S]*does not yet refuse repeated traffic/);
   assert.match(readme, /## The room object[\s\S]*Initialize happens exactly once[\s\S]*one-time \*\*host claim\*\*[\s\S]*leaving no room behind/);
   assert.match(readme, /stored only as salted digests[\s\S]*leaves the object exactly once/);
   assert.match(readme, /deleted whole[\s\S]*at-least-once[\s\S]*early wake rebooks the appointment/);

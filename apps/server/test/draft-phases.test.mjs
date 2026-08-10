@@ -59,7 +59,7 @@ const makeTools = (start) => {
   };
 };
 
-const makeRoom = (start = CREATED_AT) => {
+const makeRoom = (start = CREATED_AT, env = undefined) => {
   const storage = makeStorage();
   const { state: clock, tools } = makeTools(start);
   const sockets = [];
@@ -74,7 +74,7 @@ const makeRoom = (start = CREATED_AT) => {
       return run;
     }
   };
-  const room = new RoomObject(state, undefined, tools);
+  const room = new RoomObject(state, env, tools);
   return { room, storage, clock, sockets };
 };
 
@@ -886,6 +886,55 @@ test("twenty-four dealt packs are globally unique and a full draft accounts for 
     "every seat drafted exactly forty-two cards");
   const picked = pools.flatMap((pool) => pool.cards.map((card) => card.instanceId));
   assert.equal(new Set(picked).size, 24 * PACK_SIZE, "every dealt card ends in exactly one pool");
+});
+
+test("anonymous usage facts flow to the analytics dataset, carrying no identities", async () => {
+  const points = [];
+  const env = { USAGE: { writeDataPoint: (point) => points.push(point) } };
+  const context = makeRoom(CREATED_AT, env);
+  const created = await (await initialize(context.room, { timers: false })).json();
+  const { socket: host } = await connect(context);
+  await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim, name: "Jake" }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const version = context.storage.map.get("room").stateVersion;
+  await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
+
+  let guard = 0;
+  for (;;) {
+    const snapshot = context.storage.map.get("room");
+    if (snapshot.phase === "complete") break;
+    assert.ok(guard < 60, "the draft must complete");
+    guard += 1;
+    if (snapshot.phase === "review") {
+      context.clock.now = snapshot.deadlineAt;
+      await context.room.alarm();
+      continue;
+    }
+    const view = privateViews(host).at(-1).payload;
+    await context.room.webSocketMessage(host, envelope("queue_pick", {
+      round: snapshot.draft.round, pick: snapshot.draft.pick,
+      cardInstanceId: view.pack.cards[0].instanceId
+    }));
+    const queued = context.storage.map.get("room");
+    if (queued.phase === "picking" && queued.draft.round === snapshot.draft.round
+      && queued.draft.pick === snapshot.draft.pick) {
+      context.clock.now = queued.deadlineAt;
+      await context.room.alarm();
+    }
+  }
+
+  const events = points.map((point) => point.blobs[0]);
+  assert.deepEqual(events.slice(0, 2), ["room_created", "participant_joined"],
+    "the room and its first drafter are counted in order");
+  assert.deepEqual(points[1].doubles, [1], "a seated join counts as seated");
+  const started = points.find((point) => point.blobs[0] === "draft_started");
+  assert.deepEqual(started.doubles, [1, 7], "one human, seven bots");
+  const completed = points.find((point) => point.blobs[0] === "draft_completed");
+  assert.equal(completed.doubles[0], 8, "eight seats drafted");
+  assert.ok(completed.doubles[1] > 0, "the room's age at completion rides along");
+  const serialized = JSON.stringify(points);
+  assert.ok(!serialized.includes(CODE) && !serialized.includes("Jake") && !serialized.includes(created.hostClaim),
+    "no room code, display name, or credential ever enters a data point");
 });
 
 test("one pack keeps its integrity through every hand it passes at a full table", async () => {
