@@ -100,7 +100,10 @@ Fabrary is contacted only after an explicit completion action. Query parameters 
 | Pools/packs/queues/RNG state | Authoritative draft | Room snapshot | Until room deletion |
 | Status feed | Material room events | Bounded room snapshot | Until room deletion |
 | WebSocket attachment | Connection identity/POV | Cloudflare socket attachment | Socket close/room deletion |
+| Anonymous event name and numeric counts | Aggregate room usage measurement | Cloudflare Analytics Engine | Cloudflare dataset retention |
 | IP/platform metadata | Network/abuse/Cloudflare operation | Cloudflare transient/logs | Minimize; configure/document separately before launch |
+
+Usage data points contain no room code, display name, credential, or other participant identifier. Their binding is optional and best-effort. Static page views remain in Cloudflare's built-in Workers metrics; Draft Table adds no client analytics script, cookie, or beacon.
 
 No email, payment, account, chat, contacts, precise location, analytics profile, or replay log. Completed rooms delete at one hour. Explicit all-left rooms delete immediately. An all-disconnected lobby deletes after 30 minutes; an all-disconnected paused started draft, or an all-disconnected timer-off started draft waiting with no connected drafter, deletes after 24 hours. Successful reconnect resets the applicable cleanup generation/grace period.
 

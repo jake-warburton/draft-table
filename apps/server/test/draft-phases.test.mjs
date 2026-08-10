@@ -909,6 +909,49 @@ test("a fresh join is counted only after its snapshot commits", async () => {
   assert.deepEqual(points.map((point) => point.blobs[0]), ["room_created", "participant_joined"]);
 });
 
+test("analytics is best-effort when its optional binding is absent or refuses a write", async () => {
+  const absent = makeRoom();
+  const absentCreated = await (await initialize(absent.room, {})).json();
+  const { socket: absentHost } = await connect(absent);
+  await absent.room.webSocketMessage(absentHost, envelope("hello", { hostClaim: absentCreated.hostClaim }));
+  assert.equal(frames(absentHost, "hello_ack").length, 1, "a missing courtesy binding cannot affect the room");
+
+  const refused = makeRoom(CREATED_AT, {
+    USAGE: { writeDataPoint: () => { throw new Error("analytics refused"); } }
+  });
+  const response = await initialize(refused.room, {});
+  assert.equal(response.status, 201, "a refused room-created data point cannot affect creation");
+  const created = await response.json();
+  const { socket: refusedHost } = await connect(refused);
+  await refused.room.webSocketMessage(refusedHost, envelope("hello", { hostClaim: created.hostClaim }));
+  assert.equal(frames(refusedHost, "hello_ack").length, 1, "a refused join data point cannot affect joining");
+});
+
+test("fresh seated and railed joins are distinguished, while a returning credential is not recounted", async () => {
+  const points = [];
+  const context = makeRoom(CREATED_AT, {
+    USAGE: { writeDataPoint: (point) => points.push(point) }
+  });
+  await initialize(context.room, {});
+
+  const credentials = [];
+  for (let joiner = 0; joiner < 9; joiner += 1) {
+    const { socket } = await connect(context);
+    await context.room.webSocketMessage(socket, envelope("hello", {}));
+    credentials.push(frames(socket, "hello_ack")[0].payload.credential);
+  }
+
+  const joins = points.filter((point) => point.blobs[0] === "participant_joined");
+  assert.deepEqual(joins.map((point) => point.doubles), [
+    [1], [1], [1], [1], [1], [1], [1], [1], [0]
+  ], "the first eight fresh identities are seated and the ninth is on the rail");
+
+  const { socket: returning } = await connect(context);
+  await context.room.webSocketMessage(returning, envelope("hello", { credential: credentials[0] }));
+  assert.equal(points.filter((point) => point.blobs[0] === "participant_joined").length, 9,
+    "credential reclaim is not another join");
+});
+
 test("anonymous usage facts flow to the analytics dataset, carrying no identities", async () => {
   const points = [];
   const env = { USAGE: { writeDataPoint: (point) => points.push(point) } };
