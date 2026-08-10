@@ -29,6 +29,13 @@ import {
 } from "@draft-table/draft";
 
 import { OMENS_SET_SNAPSHOT, PACK_SIZE, buildPacksByRound } from "./packs.ts";
+import { createDraftBotPolicy } from "./bot-policy.ts";
+
+/**
+ * The bot brain is pure and stateless over the reviewed snapshot, so one instance built at module
+ * load serves every room rather than being rebuilt per object.
+ */
+const draftBotPolicy = createDraftBotPolicy();
 
 /** The slice of the Durable Object storage API this room uses. */
 export interface RoomStorageSlice {
@@ -923,14 +930,13 @@ export class RoomObject {
     ]);
   }
 
-  /** Bots draft uniformly at random with the room's own entropy: variety, not cunning. */
+  /**
+   * Bots draft toward a legal, coherent deck rather than at random: they commit to a class, keep
+   * to cards legal in it, and fill each armour slot once. The policy is pure and reads the bot's
+   * own pool from the engine; `bot-policy.ts` owns the reasoning. One instance serves every room.
+   */
   private botPolicy(): BotPolicy {
-    return (context) => {
-      const chosen = context.cards[this.uniformIndex(context.cards.length)];
-      // An empty choice cannot happen - the engine refuses empty packs - but an empty answer
-      // makes it fail loudly there rather than quietly here.
-      return chosen === undefined ? "" : chosen.instanceId;
-    };
+    return draftBotPolicy;
   }
 
   /** One caller-owned uint32 sample for the engine's unbiased bounded mapping. */
