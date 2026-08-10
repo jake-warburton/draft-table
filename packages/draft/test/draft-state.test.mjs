@@ -384,9 +384,11 @@ test("bot policy is replaceable, receives only local choices, and invalid output
     "packId",
     "passDirection",
     "pick",
+    "pool",
     "round",
     "seatId",
   ]);
+  assert.deepEqual(contexts[0].pool, [], "the bot's own drafted pool rides along, empty on its first pick");
   assertDeepFrozen(contexts[0]);
   assert.equal(afterBots.provisionalPicks[0].cardInstanceId, "r1-p1-c1");
   expectRuleError(() => runPendingBots(state, () => "foreign-card"), "BOT_INVALID_CHOICE");

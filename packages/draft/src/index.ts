@@ -138,6 +138,11 @@ export interface BotChoiceContext {
   readonly seatId: string;
   readonly packId: string;
   readonly cards: readonly DraftCard[];
+  /**
+   * The cards this seat has already drafted, in pick order. The engine assigns them no meaning;
+   * a policy that cares about deck coherence reads its own pool to decide.
+   */
+  readonly pool: readonly DraftCard[];
 }
 
 export type BotPolicy = (context: BotChoiceContext) => string;
@@ -461,8 +466,9 @@ export const runPendingBots = (state: DraftState, policy: BotPolicy = firstCardB
     if (bot === undefined) return current;
     const choice = current.legalChoices.find(({ seatId }) => seatId === bot.id);
     if (choice === undefined) fail("BOT_INVALID_CHOICE", `Bot seat ${bot.id} has no legal choice.`);
+    const pool = current.pickedPools.find(({ seatId }) => seatId === bot.id)?.cards ?? frozenArray<DraftCard>([]);
     const context = Object.freeze({ round: current.round, pick: current.pick, passDirection: current.passDirection,
-      seatId: bot.id, packId: choice.packId, cards: choice.cards });
+      seatId: bot.id, packId: choice.packId, cards: choice.cards, pool });
     const cardInstanceId = policy(context);
     if (!isIdentifier(cardInstanceId) || !choice.cards.some(({ instanceId }) => instanceId === cardInstanceId)) {
       fail("BOT_INVALID_CHOICE", `Bot policy selected an illegal card for ${bot.id}.`);

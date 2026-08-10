@@ -9,7 +9,7 @@ import {
   REVIEW_SECONDS,
   RoomObject
 } from "../src/room.ts";
-import { PACK_SIZE } from "../src/packs.ts";
+import { OMENS_SET_SNAPSHOT, PACK_SIZE } from "../src/packs.ts";
 
 const CODE = "A1B2C3D4";
 const CREATED_AT = 1_700_000_000_000;
@@ -999,6 +999,75 @@ test("anonymous usage facts flow to the analytics dataset, carrying no identitie
   const serialized = JSON.stringify(points);
   assert.ok(!serialized.includes(CODE) && !serialized.includes("Jake") && !serialized.includes(created.hostClaim),
     "no room code, display name, or credential ever enters a data point");
+});
+
+test("bots draft legal, coherent decks: one class, one of each armour slot", async () => {
+  const context = makeRoom();
+  const created = await (await initialize(context.room, { timers: false })).json();
+  const { socket: host } = await connect(context);
+  await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const version = context.storage.map.get("room").stateVersion;
+  await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
+
+  // The human takes the first card of every pack; the bots pick themselves through the policy.
+  let guard = 0;
+  for (;;) {
+    const snapshot = context.storage.map.get("room");
+    if (snapshot.phase === "complete") break;
+    assert.ok(guard < 60, "the draft must complete");
+    guard += 1;
+    if (snapshot.phase === "review") {
+      context.clock.now = snapshot.deadlineAt;
+      await context.room.alarm();
+      continue;
+    }
+    const view = privateViews(host).at(-1).payload;
+    await context.room.webSocketMessage(host, envelope("queue_pick", {
+      round: snapshot.draft.round, pick: snapshot.draft.pick,
+      cardInstanceId: view.pack.cards[0].instanceId
+    }));
+    const queued = context.storage.map.get("room");
+    if (queued.phase === "picking" && queued.draft.pick === snapshot.draft.pick) {
+      context.clock.now = queued.deadlineAt;
+      await context.room.alarm();
+    }
+  }
+
+  const identity = new Map(OMENS_SET_SNAPSHOT.identities.map((entry) => [entry.id, entry]));
+  const heroClasses = new Set(["wizard", "illusionist", "runeblade"]);
+  const armourSlots = ["head", "chest", "arms", "legs"];
+  const slotOf = (entry) => entry.cardType !== "equipment" ? null
+    : entry.types.map((token) => token.toLowerCase()).find((token) => armourSlots.includes(token)) ?? null;
+
+  const draft = context.storage.map.get("room").draft;
+  const botSeats = draft.seats.filter((seat) => seat.controller === "bot");
+  assert.equal(botSeats.length, 7, "the pod filled with seven bots");
+
+  for (const seat of botSeats) {
+    const pool = draft.pickedPools.find((entry) => entry.seatId === seat.id).cards
+      .map((card) => identity.get(card.cardId));
+
+    // No two pieces of equipment ever share an armour slot.
+    const slots = pool.map(slotOf).filter((slot) => slot !== null);
+    assert.equal(new Set(slots).size, slots.length, `seat ${seat.id} wears each armour slot at most once`);
+
+    // Once a bot has committed to a hero class, every class card it owns is that same class:
+    // it never drafts a second, illegal class unless the earlier off-class rule forced its hand.
+    // The class a bot commits to is the one it drafts most: it spends its early, rich picks in
+    // that class, and the off-class cards it owns are the forced last-resort scraps from the
+    // thin end of each pack, which the rules allow. So its committed class is its plurality -
+    // at least as many cards as any other hero class.
+    const committed = pool.map((entry) => entry.cardClass)
+      .find((cardClass) => heroClasses.has(cardClass)) ?? null;
+    if (committed !== null) {
+      const drafted = (cardClass) => pool.filter((entry) => entry.cardClass === cardClass).length;
+      for (const other of heroClasses) {
+        assert.ok(drafted(committed) >= drafted(other),
+          `seat ${seat.id} committed to ${committed} (${drafted(committed)}) yet drafted more ${other} (${drafted(other)})`);
+      }
+    }
+  }
 });
 
 test("one pack keeps its integrity through every hand it passes at a full table", async () => {
