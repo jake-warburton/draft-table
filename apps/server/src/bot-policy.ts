@@ -97,8 +97,9 @@ export const createDraftBotPolicy = (
     // Preferences, most wanted first; the first that any card in the pack satisfies wins, and the
     // earliest such card in pack order is taken. Equipment the bot can legally wear for a still
     // empty slot comes first. Once committed, the bot keeps to legal cards - its class, then
-    // generic, then talent - and only a final catch-all lets it settle for an off-class card when
-    // the pack holds nothing legal. Before it commits, its hand is free once that equipment is by.
+    // generic, then talent. Off-class equipment is worse than an off-class spell because it is
+    // both unplayable and slot-blocking, so it sits at the very bottom. Before it commits, its hand
+    // is free once that equipment is by.
     const wantsLegalEquipment = (card: CardTraits): boolean =>
       card.slot !== null && legalForDeck(card, committed);
     const preferences: readonly ((card: CardTraits) => boolean)[] = committed === null
@@ -108,6 +109,7 @@ export const createDraftBotPolicy = (
           (card) => card.heroClass === committed,
           (card) => card.isGeneric,
           (card) => card.isLightning,
+          (card) => card.slot === null,
           () => true
         ];
 

@@ -59,11 +59,13 @@ test("a committed bot favours equipment it can legally wear over a plain class c
   assert.equal(pick(["WIZ_B", "WIZ_ARMS"], ["WIZ_A"]), "WIZ_ARMS", "an empty legal slot is worth filling first");
 });
 
-test("a committed bot refuses equipment of another class, taking a legal card instead", () => {
+test("a committed bot leaves off-class equipment as its absolute last resort", () => {
   assert.equal(pick(["RUNE_HEAD", "GEN_A"], ["WIZ_A"]), "GEN_A",
     "a runeblade head is illegal in a wizard deck, so it is not favoured");
-  assert.equal(pick(["RUNE_HEAD", "ILL_A"], ["WIZ_A"]), "RUNE_HEAD",
-    "with nothing legal in the pack, even off-class equipment is a forced last resort");
+  assert.equal(pick(["RUNE_HEAD", "ILL_A"], ["WIZ_A"]), "ILL_A",
+    "an off-class action cannot poison an armour slot, so it comes before off-class equipment");
+  assert.equal(pick(["RUNE_HEAD"], ["WIZ_A"]), "RUNE_HEAD",
+    "a pack containing only off-class equipment still requires a forced pick");
 });
 
 test("a bot never takes a second piece of the same armour slot", () => {
