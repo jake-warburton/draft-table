@@ -65,6 +65,11 @@ export interface RoomTools {
   upgradeResponse(client: unknown): Response;
 }
 
+/** The slice of a Workers Analytics Engine dataset the room writes anonymous usage facts to. */
+export interface UsageDataset {
+  writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void;
+}
+
 /** A lobby with nobody connected is deleted this long after creation or its last disconnect. */
 export const LOBBY_ABANDONMENT_MS = 30 * 60 * 1000;
 
@@ -85,7 +90,11 @@ export const SUPERSEDED_CLOSE_CODE = 4000;
 /** A socket refused at the hello gate is closed with this code after its one error message. */
 export const REFUSED_CLOSE_CODE = 4001;
 
-/** The official judge schedule by visible pack size; the single last card is automatic. */
+/**
+ * The official judge schedule by visible pack size. The sole last card is not here: its pick is
+ * forced, so it gets the five-second confirmation window instead - timed or not - purely so
+ * every drafter can watch it happen.
+ */
 export const PICK_SECONDS: Readonly<Record<number, number>> = Object.freeze({
   14: 50, 13: 50, 12: 50, 11: 40, 10: 40, 9: 30, 8: 30, 7: 20, 6: 20, 5: 10, 4: 10, 3: 5, 2: 5
 });
@@ -132,12 +141,18 @@ interface Participant {
   readonly connected: boolean;
   readonly generation: number;
   readonly seat: number | null;
+  /**
+   * A bot participant holds a seat like anyone else but never connects: its credential proves
+   * discarded random material nobody can present, so the authentication paths need no special
+   * case - a bot simply never passes any of them.
+   */
+  readonly bot?: boolean;
 }
 
 interface FeedEvent {
   readonly at: number;
   readonly type: "join" | "reconnect" | "disconnect" | "leave" | "removed" | "seats"
-    | "start" | "review" | "completion";
+    | "start" | "review" | "completion" | "bots";
   readonly name: string;
 }
 
@@ -302,7 +317,8 @@ const publicParticipant = (participant: Participant) => ({
   name: participant.name,
   host: participant.host,
   connected: participant.connected,
-  seat: participant.seat
+  seat: participant.seat,
+  bot: participant.bot === true
 });
 
 const realTools: RoomTools = {
@@ -322,11 +338,26 @@ export class RoomObject {
   private readonly state: RoomStateSlice;
   private readonly storage: RoomStorageSlice;
   private readonly tools: RoomTools;
+  private readonly usage: UsageDataset | null;
 
-  constructor(state: RoomStateSlice, _env: unknown = undefined, tools: RoomTools = realTools) {
+  constructor(state: RoomStateSlice, env: unknown = undefined, tools: RoomTools = realTools) {
     this.state = state;
     this.storage = state.storage;
     this.tools = tools;
+    this.usage = (env as { USAGE?: UsageDataset } | undefined)?.USAGE ?? null;
+  }
+
+  /**
+   * One anonymous usage fact to the analytics dataset: an event name and numbers, never a room
+   * code, a name, or a credential. The binding is optional and a refusal costs nothing, because
+   * usage counting is a courtesy the room must never fail for.
+   */
+  private record(event: string, doubles: readonly number[] = []): void {
+    try {
+      this.usage?.writeDataPoint({ blobs: [event], doubles: [...doubles] });
+    } catch {
+      // Counting is best-effort by design.
+    }
   }
 
   /**
@@ -418,6 +449,7 @@ export class RoomObject {
     // Storage first, then the alarm that reaps a lobby nobody ever joins, then the answer.
     await this.storage.put("room", snapshot);
     await this.storage.setAlarm(snapshot.abandonAt as number);
+    this.record("room_created");
 
     return new Response(JSON.stringify({ code: codeSegment, hostClaim }), {
       status: 201,
@@ -431,7 +463,7 @@ export class RoomObject {
 
   /**
    * One server message in the protocol envelope, delivered if the socket can still hear it. The
-   * runtime throws on send() once a socket has closed — including one this object closed moments
+   * runtime throws on send() once a socket has closed - including one this object closed moments
    * ago in the same handler, because a closing socket stays listed until its goodbye completes.
    * A recipient that has gone away is bookkeeping for the close event and the liveness sweep,
    * never a reason to throw: an uncaught throw inside the concurrency gate resets the whole
@@ -457,7 +489,7 @@ export class RoomObject {
     try {
       socket.close(code, reason);
     } catch {
-      // Already closing or already gone — which is what was wanted.
+      // Already closing or already gone - which is what was wanted.
     }
   }
 
@@ -595,6 +627,9 @@ export class RoomObject {
       case "move_participant":
         await this.moveParticipant(socket, room, self, command);
         return;
+      case "fill_bots":
+        await this.fillBots(socket, room, self, command);
+        return;
       case "set_seat_randomization":
         await this.setSeatRandomization(socket, room, self, command);
         return;
@@ -631,7 +666,7 @@ export class RoomObject {
   }
 
   /**
-   * The one story event this transition appended, as its own public broadcast entry — or
+   * The one story event this transition appended, as its own public broadcast entry - or
    * nothing. Every append site adds exactly one event, and a transition that appends none
    * carries the previous feed array through untouched, so reference inequality is the whole
    * test; a joiner's own snapshot already holds the history, so hello excludes them.
@@ -711,13 +746,15 @@ export class RoomObject {
   private async moveParticipant(
     socket: RoomSocketSlice, room: RoomSnapshot, self: Participant, command: ClientCommand
   ): Promise<void> {
-    if (!self.host) {
-      this.sendError(socket, room.stateVersion, "forbidden", command.commandId);
-      return;
-    }
     const { participantId, destination } = command.payload;
     if (Object.keys(command.payload).length !== 2 || typeof participantId !== "string") {
       this.sendError(socket, room.stateVersion, "malformed_message", command.commandId);
+      return;
+    }
+    // The ladder: the host moves anyone; a player moves only themself. Where a player may go
+    // is checked below, once the destination's occupant is known.
+    if (!self.host && participantId !== self.id) {
+      this.sendError(socket, room.stateVersion, "forbidden", command.commandId);
       return;
     }
     const seatDestination = destination === "spectators"
@@ -733,15 +770,30 @@ export class RoomObject {
       this.sendError(socket, room.stateVersion, "invalid_target", command.commandId);
       return;
     }
+    // A bot holds a seat or holds nothing: the spectator rail is for people. Removing the bot
+    // is the verb for taking it off the table.
+    if (moved.bot === true && seatDestination === null) {
+      this.sendError(socket, room.stateVersion, "invalid_target", command.commandId);
+      return;
+    }
 
     // Dragging onto an occupied seat swaps; the displaced participant takes the mover's place.
     const displaced = seatDestination === null
       ? undefined
       : room.participants.find((entry) => entry.seat === seatDestination && entry.id !== moved.id);
-    const participants = room.participants.map((entry) => {
-      if (entry.id === moved.id) return { ...entry, seat: seatDestination };
-      if (displaced !== undefined && entry.id === displaced.id) return { ...entry, seat: moved.seat };
-      return entry;
+    // A player may take an empty seat, a bot's seat, or the rail - never another human's seat.
+    // Displacing a person is the host's authority alone.
+    if (!self.host && displaced !== undefined && displaced.bot !== true) {
+      this.sendError(socket, room.stateVersion, "forbidden", command.commandId);
+      return;
+    }
+    const removesDisplacedBot = moved.seat === null && displaced?.bot === true;
+    const participants = room.participants.flatMap((entry) => {
+      if (entry.id === moved.id) return [{ ...entry, seat: seatDestination }];
+      if (displaced !== undefined && entry.id === displaced.id) {
+        return removesDisplacedBot ? [] : [{ ...entry, seat: moved.seat }];
+      }
+      return [entry];
     });
 
     const updated: RoomSnapshot = {
@@ -750,12 +802,15 @@ export class RoomObject {
       // The first manual move or swap visibly cancels the pending start-time shuffle.
       config: { ...room.config, randomizeSeatsAtStart: false },
       participants,
-      // The story names the actor — the host who made the move — not the person moved.
+      // The story names the actor - whoever made the move - not the person moved.
       feed: [...room.feed, { at: this.tools.now(), type: "seats" as const, name: self.name }]
         .slice(-MAX_FEED_EVENTS)
     };
     await this.commit(socket, updated, command, [
-      { type: "seat_layout_changed", payload: this.layout(updated) },
+      {
+        type: removesDisplacedBot ? "participants_changed" : "seat_layout_changed",
+        payload: this.layout(updated)
+      },
       ...(room.config.randomizeSeatsAtStart
         ? [{ type: "config_changed", payload: { config: updated.config } }]
         : []),
@@ -810,11 +865,69 @@ export class RoomObject {
     ]);
   }
 
+  /**
+   * The host fills every empty seat with a named bot participant, there and then. A bot is an
+   * ordinary participant row - it can be moved, swapped, or removed like anyone else - except
+   * that nothing can ever authenticate as it, so it never connects and never speaks.
+   */
+  private async fillBots(
+    socket: RoomSocketSlice, room: RoomSnapshot, self: Participant, command: ClientCommand
+  ): Promise<void> {
+    if (!self.host) {
+      this.sendError(socket, room.stateVersion, "forbidden", command.commandId);
+      return;
+    }
+    if (Object.keys(command.payload).length !== 0) {
+      this.sendError(socket, room.stateVersion, "malformed_message", command.commandId);
+      return;
+    }
+    const occupied = new Set(room.participants.map((entry) => entry.seat));
+    const usedNames = new Set(room.participants.map((entry) => entry.name));
+    const additions: Participant[] = [];
+    let botNumber = 1;
+    for (let position = 0; position < LOBBY_SEAT_COUNT; position += 1) {
+      if (occupied.has(position)) continue;
+      if (room.participants.length + additions.length >= MAX_PARTICIPANTS) break;
+      while (usedNames.has(`Bot ${botNumber}`)) botNumber += 1;
+      const name = `Bot ${botNumber}`;
+      usedNames.add(name);
+      additions.push({
+        id: `bot-${base64url(this.tools.randomBytes(9))}`,
+        // A verifier over discarded random material: no plaintext exists that proves it.
+        credential: await makeVerifier(
+          this.tools.randomBytes(PASSWORD_SALT_BYTES),
+          base64url(this.tools.randomBytes(CREDENTIAL_BYTES))
+        ),
+        name,
+        host: false,
+        connected: false,
+        generation: 0,
+        seat: position,
+        bot: true
+      });
+    }
+    if (additions.length === 0) {
+      this.send(socket, room.stateVersion, "ack", { applied: true }, command.commandId);
+      return;
+    }
+    const updated: RoomSnapshot = {
+      ...room,
+      stateVersion: room.stateVersion + 1,
+      participants: [...room.participants, ...additions],
+      feed: [...room.feed, { at: this.tools.now(), type: "bots" as const, name: self.name }]
+        .slice(-MAX_FEED_EVENTS)
+    };
+    await this.commit(socket, updated, command, [
+      { type: "participants_changed", payload: this.layout(updated) },
+      ...this.feedDelta(room, updated)
+    ]);
+  }
+
   /** Bots draft uniformly at random with the room's own entropy: variety, not cunning. */
   private botPolicy(): BotPolicy {
     return (context) => {
       const chosen = context.cards[this.uniformIndex(context.cards.length)];
-      // An empty choice cannot happen — the engine refuses empty packs — but an empty answer
+      // An empty choice cannot happen - the engine refuses empty packs - but an empty answer
       // makes it fail loudly there rather than quietly here.
       return chosen === undefined ? "" : chosen.instanceId;
     };
@@ -852,7 +965,7 @@ export class RoomObject {
   /**
    * The start transaction: the host turns the lobby into a draft. Pending seat randomization is
    * applied first, the occupied positions compact into the ring in position order, and every
-   * pack of all three rounds is dealt here and now from the reviewed snapshot — the draft's
+   * pack of all three rounds is dealt here and now from the reviewed snapshot - the draft's
    * whole future is decided and persisted before anyone hears it began.
    */
   private async startDraft(
@@ -885,23 +998,21 @@ export class RoomObject {
       return;
     }
 
+    // The table is exactly the seated participants, human and bot alike, compacted into the
+    // ring in position order. Bot seats carry their participant identity so the board can name
+    // them; a draft of nothing but bots has no one to draft for and never starts.
+    if (!seated.some((entry) => entry.bot !== true)) {
+      this.sendError(socket, room.stateVersion, "invalid_seat_count", command.commandId);
+      return;
+    }
     let draft: DraftState;
     try {
-      const humanSeats = seated.map((entry, index) => ({
+      const seats = seated.map((entry, index) => ({
         id: `seat-${index + 1}`,
-        controller: "human" as const,
+        controller: entry.bot === true ? ("bot" as const) : ("human" as const),
         occupantId: entry.id,
-        connected: entry.connected
+        ...(entry.bot === true ? {} : { connected: entry.connected })
       }));
-      // With bots on, the empty positions become bot drafters so the packs circulate like a
-      // full pod; with bots off, the humans are the whole table.
-      const botSeats = room.config.bots
-        ? Array.from({ length: LOBBY_SEAT_COUNT - humanSeats.length }, (unused, index) => ({
-            id: `seat-${humanSeats.length + index + 1}`,
-            controller: "bot" as const
-          }))
-        : [];
-      const seats = [...humanSeats, ...botSeats];
       draft = createDraft({
         seats,
         packsByRound: buildPacksByRound(seats.length, OMENS_SET_SNAPSHOT, () => this.uint32())
@@ -929,6 +1040,10 @@ export class RoomObject {
     };
     await this.storage.put("room", updated);
     if (deadlineAt !== null) await this.storage.setAlarm(deadlineAt);
+    this.record("draft_started", [
+      draft.seats.filter((seat) => seat.controller === "human").length,
+      draft.seats.filter((seat) => seat.controller === "bot").length
+    ]);
 
     this.send(socket, updated.stateVersion, "ack", { applied: true }, command.commandId);
     // The story precedes its consequence: "started the draft" must land before the phase
@@ -992,37 +1107,56 @@ export class RoomObject {
     }
     this.send(socket, updated.stateVersion, "ack", { queued: cardInstanceId }, command.commandId);
     this.broadcast(updated, "queue_status_changed", { seatId: seat.id, hasQueued: true });
+    // The one timer is the server's: when the confirmation shortens it, every client hears the
+    // new deadline rather than watching the old one lie.
+    if (timing.deadlineAt !== room.deadlineAt) {
+      this.broadcast(updated, "deadline_changed", {
+        phase: updated.phase, deadlineAt: updated.deadlineAt, accelerated: true
+      });
+    }
+    // An untimed room normally commits as soon as readiness completes. The sole-card pick keeps
+    // its already-booked visible window and is committed only by its alarm.
+    if (!room.config.timers && !this.isSoleCardPick(next) && this.readinessComplete(next)) {
+      await this.resolveCurrentPick(updated);
+    }
+  }
+
+  private isSoleCardPick(draft: DraftState): boolean {
+    return draft.status === "picking" && draft.packsInFlight.length > 0
+      && draft.packsInFlight.every((pack) => pack.cards.length === 1);
   }
 
   /**
-   * The all-queued confirmation. With timers on, a deadline more than five seconds out is
-   * shortened once; with timers off, a confirmation starts only when a complete, non-empty,
-   * connected readiness set has queued. An existing confirmation is never extended or replaced.
+   * Whether every seat that must act has queued. Readiness is a human affair: bots are always
+   * queued, so counting them would let a table whose every human has dropped keep confirming -
+   * and burn the draft down a pick at a time. With no human connected, nothing confirms early;
+   * the ordinary judge-schedule deadline still governs a timed draft.
+   */
+  private readinessComplete(draft: DraftState): boolean {
+    const readiness = draft.seats.filter((entry) =>
+      entry.controller === "human" && entry.occupantId !== null && entry.connected);
+    if (readiness.length === 0) return false;
+    const queued = new Set(draft.provisionalPicks.map((entry) => entry.seatId));
+    return readiness.every((entry) => queued.has(entry.id));
+  }
+
+  /**
+   * The all-queued confirmation, timed rooms only: a deadline more than five seconds out is
+   * shortened once. An untimed room does not confirm - it commits the pick immediately at the
+   * call site instead. An existing confirmation is never extended or replaced.
    */
   private confirmationAfter(
     room: RoomSnapshot, draft: DraftState
   ): { deadlineAt: number | null; deadlineAccelerated: boolean } {
     const current = { deadlineAt: room.deadlineAt, deadlineAccelerated: room.deadlineAccelerated };
     if (draft.status !== "picking" || room.phase !== "picking") return current;
-    // Readiness is a human affair: bots are always queued, so counting them would let a table
-    // whose every human has dropped keep confirming — and burn the draft down at five seconds a
-    // pick. With no human connected, no confirmation starts; the ordinary judge-schedule
-    // deadline still governs a timed draft, exactly as the product contract requires.
-    const readiness = draft.seats.filter((entry) =>
-      entry.controller === "human" && entry.occupantId !== null && entry.connected);
-    if (readiness.length === 0) return current;
-    const queued = new Set(draft.provisionalPicks.map((entry) => entry.seatId));
-    if (!readiness.every((entry) => queued.has(entry.id))) return current;
+    if (!room.config.timers || room.deadlineAt === null) return current;
+    if (!this.readinessComplete(draft)) return current;
     const now = this.tools.now();
-    if (room.config.timers) {
-      if (room.deadlineAt === null) return current;
-      // A deadline within five seconds is never shortened — which also makes the confirmation
-      // one-shot, because an applied confirmation is itself always within five seconds. The
-      // recorded accelerated flag is bookkeeping for pause and resume, not a guard here.
-      if (room.deadlineAt - now <= CONFIRMATION_SECONDS * 1000) return current;
-      return { deadlineAt: now + CONFIRMATION_SECONDS * 1000, deadlineAccelerated: true };
-    }
-    if (room.deadlineAt !== null) return current;
+    // A deadline within five seconds is never shortened - which also makes the confirmation
+    // one-shot, because an applied confirmation is itself always within five seconds. The
+    // recorded accelerated flag is bookkeeping for pause and resume, not a guard here.
+    if (room.deadlineAt - now <= CONFIRMATION_SECONDS * 1000) return current;
     return { deadlineAt: now + CONFIRMATION_SECONDS * 1000, deadlineAccelerated: true };
   }
 
@@ -1036,7 +1170,8 @@ export class RoomObject {
       packSize: Math.max(0, PACK_SIZE - (draft.pick - 1)),
       seats: draft.seats.map((seat) => ({
         seatId: seat.id,
-        participantId: seat.controller === "bot" ? null : seat.occupantId,
+        // A bot's occupant is its lobby participant row, named like anyone else on the board.
+        participantId: seat.occupantId,
         bot: seat.controller === "bot",
         connected: seat.connected,
         hasQueued: draft.provisionalPicks.some((entry) => entry.seatId === seat.id)
@@ -1051,7 +1186,7 @@ export class RoomObject {
   }
 
   /**
-   * One drafter's own private view: their current pack, their queued instance, and their pool —
+   * One drafter's own private view: their current pack, their queued instance, and their pool -
    * the pool only when the room's pool-hiding option or the phase allows it. Nobody else's
    * cards ever enter this shape.
    */
@@ -1122,7 +1257,7 @@ export class RoomObject {
   /**
    * Takes one participant out of the lobby entirely: the slot opens, the credential no longer
    * reclaims anything, and their sockets close. When the last participant goes on purpose, the
-   * room goes with them — explicit desertion deletes immediately, per the lifecycle contract.
+   * room goes with them - explicit desertion deletes immediately, per the lifecycle contract.
    */
   private async withdraw(
     socket: RoomSocketSlice,
@@ -1271,6 +1406,7 @@ export class RoomObject {
 
     // A returning drafter's seat hears they are back; the ring itself never changes.
     let draft = room.draft;
+    let reconnectedDraftSeat = false;
     if (draft !== null && draft.status === "picking" && returning !== undefined) {
       const seat = draft.seats.find((entry) => entry.occupantId === self.id);
       if (seat !== undefined && !seat.connected) {
@@ -1278,32 +1414,44 @@ export class RoomObject {
           draft = reconnectSeat(draft, {
             round: draft.round, pick: draft.pick, seatId: seat.id, occupantId: self.id
           });
+          reconnectedDraftSeat = true;
         } catch {
           // A finished or mid-transition draft has nothing to note.
         }
       }
     }
+    const timing = reconnectedDraftSeat && draft !== null
+      ? this.confirmationAfter(room, draft)
+      : { deadlineAt: room.deadlineAt, deadlineAccelerated: room.deadlineAccelerated };
 
     const event: FeedEvent = {
       at: this.tools.now(),
       type: returning === undefined ? "join" : "reconnect",
       name: self.name
     };
-    const updated: RoomSnapshot = {
+    let updated: RoomSnapshot = {
       ...room,
       stateVersion: room.stateVersion + 1,
       hostClaimSpent: room.hostClaimSpent || claimsHost,
       participants,
       draft,
+      ...timing,
       feed: [...room.feed, event].slice(-MAX_FEED_EVENTS),
       // Someone is here now; the abandonment appointment is off.
       abandonAt: null
     };
     await this.storage.put("room", updated);
+    if (returning === undefined) this.record("participant_joined", [self.seat === null ? 0 : 1]);
     // In the lobby, the standing appointment becomes the liveness sweep. A started room keeps
-    // whatever deadline it already booked; overwriting it here would silence the draft.
+    // whatever deadline it already booked unless reconnect readiness shortens it.
     if (updated.phase === "lobby") {
       await this.storage.setAlarm(this.tools.now() + LOBBY_ABANDONMENT_MS);
+    } else if (timing.deadlineAt !== room.deadlineAt && timing.deadlineAt !== null) {
+      await this.storage.setAlarm(timing.deadlineAt);
+    }
+    if (reconnectedDraftSeat && !room.config.timers && draft !== null
+      && !this.isSoleCardPick(draft) && this.readinessComplete(draft)) {
+      updated = await this.resolveCurrentPick(updated);
     }
 
     // An older socket for the same identity loses to this one, after the state is safe.
@@ -1324,6 +1472,11 @@ export class RoomObject {
       participants: updated.participants.map(publicParticipant)
     }, socket);
     this.announceFeed(room, updated, socket);
+    if (timing.deadlineAt !== room.deadlineAt) {
+      this.broadcast(updated, "deadline_changed", {
+        phase: updated.phase, deadlineAt: updated.deadlineAt, accelerated: true
+      });
+    }
   }
 
   /** A fresh default name that is not already at the table. */
@@ -1396,6 +1549,17 @@ export class RoomObject {
       participants: updated.participants.map(publicParticipant)
     });
     this.announceFeed(room, updated);
+    if (timing.deadlineAt !== room.deadlineAt) {
+      this.broadcast(updated, "deadline_changed", {
+        phase: updated.phase, deadlineAt: updated.deadlineAt, accelerated: true
+      });
+    }
+    // A departure can complete the readiness set; an untimed room normally commits right here.
+    // The sole-card pick remains alarm-driven so its visible window cannot be bypassed.
+    if (!room.config.timers && updated.phase === "picking" && draft !== null
+      && draft.status === "picking" && !this.isSoleCardPick(draft) && this.readinessComplete(draft)) {
+      await this.resolveCurrentPick(updated);
+    }
   }
 
   /**
@@ -1475,9 +1639,17 @@ export class RoomObject {
       return;
     }
 
-    // A pick closes: queued choices commit, and every seat without one draws its fate from the
-    // server's entropy — empty and disconnected seats included, which is timeout resolution,
-    // not a bot.
+    await this.resolveCurrentPick(room);
+  }
+
+  /**
+   * A pick closes: queued choices commit, and every seat without one draws its fate from the
+   * server's entropy - empty and disconnected seats included, which is timeout resolution,
+   * not a bot. The deadline alarm calls this at the appointed time; an untimed room calls it
+   * the moment its last needed pick queues.
+   */
+  private async resolveCurrentPick(room: RoomSnapshot): Promise<RoomSnapshot> {
+    const now = this.tools.now();
     const draft = room.draft as DraftState;
     const queued = new Set(draft.provisionalPicks.map((entry) => entry.seatId));
     const fallbacks = draft.seats
@@ -1501,7 +1673,7 @@ export class RoomObject {
       if (next.status === "picking") next = runPendingBots(next, this.botPolicy());
     } catch {
       // A commit that cannot happen leaves the room exactly as it was.
-      return;
+      return room;
     }
 
     const finished = next.status === "complete";
@@ -1530,20 +1702,27 @@ export class RoomObject {
     };
     await this.storage.put("room", updated);
     if (updated.deadlineAt !== null) await this.storage.setAlarm(updated.deadlineAt);
+    if (finished) {
+      this.record("draft_completed", [next.seats.length, now - room.createdAt]);
+    }
     this.announcePhase(updated);
     this.announceFeed(room, updated);
     this.sendAllPrivateViews(updated);
+    return updated;
   }
 
   /** The judge schedule for the draft's current visible pack size, or nothing with timers off. */
   private pickDeadlineFor(room: RoomSnapshot, draft: DraftState): number | null {
+    // The forced last card gets a visible five-second window even without timers, so a drafter
+    // can see it - and click it - before it joins their pool, instead of wondering where it went.
+    if (this.isSoleCardPick(draft)) return this.tools.now() + CONFIRMATION_SECONDS * 1000;
     if (!room.config.timers) return null;
     const seconds = PICK_SECONDS[PACK_SIZE - (draft.pick - 1)];
     return seconds === undefined ? null : this.tools.now() + seconds * 1000;
   }
 
   /**
-   * A socket can die without its close event — a deploy tears every connection down at once —
+   * A socket can die without its close event - a deploy tears every connection down at once -
    * so while the lobby believes anyone is connected, the object keeps a standing appointment
    * and, when it fires, checks that belief against the sockets that actually exist. Ghosts are
    * marked disconnected; a lobby that turns out to be empty starts its abandonment clock.

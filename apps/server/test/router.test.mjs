@@ -369,6 +369,23 @@ test("everything that is not a room route is the client, handed over untouched",
   }
 });
 
+test("the health route answers everyone, even a monitor with no origin to offer", async () => {
+  const asset = assets();
+  const room = rooms(created);
+  // No origin header at all: exactly how an uptime monitor calls. Reversal approved 2026-08-10.
+  const response = await worker.fetch(new Request(`${ORIGIN}/api/health`), env(room.namespace, asset.binding));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.equal(response.headers.get("cache-control"), "no-store", "a heartbeat is never cached");
+  assert.equal(room.calls.length, 0, "health never wakes a room object");
+  assert.equal(asset.calls.length, 0, "and never falls through to the client");
+
+  const wrongMethod = await worker.fetch(new Request(`${ORIGIN}/api/health`, { method: "POST" }), env(room.namespace, asset.binding));
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get("allow"), "GET");
+});
+
 test("an unknown room route is refused rather than answered by the client", async () => {
   for (const path of ["/api/", "/api/rooms/", "/api/rooms/A1B2C3D4", "/api/rooms/A1B2C3D4/socket/extra", "/api/whatever"]) {
     const asset = assets();

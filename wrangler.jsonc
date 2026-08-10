@@ -20,6 +20,14 @@
       }
     ]
   },
+  // Anonymous usage facts: event names and numbers only, written by the room object. No room
+  // code, display name, or credential ever enters a data point.
+  "analytics_engine_datasets": [
+    {
+      "binding": "USAGE",
+      "dataset": "draft_table_usage"
+    }
+  ],
   "migrations": [
     {
       "tag": "v1",

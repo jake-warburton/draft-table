@@ -16,10 +16,10 @@ External citation IDs resolve in the [research source register](research.md#sour
 ### 1. Landing and create/join
 
 - `Create room` and `Join room` are the primary actions.
-- Creating asks for optional password and the table options; the room's identity is its auto-assigned code, and the bots toggle lives on the seat screen where its effect is visible. Omens is the only enabled set.
+- Creating asks for an optional host display name and the table options; the browser generates every room's password. The room's identity is its auto-assigned code, and `Fill empty seats with bots` is an immediate host action on the seat screen. Omens is the only enabled set.
 - Joining from a share URL shows the generated temporary name in an editable field before submitting.
-- A fragment password is read locally and never echoed on screen by default. After the first authentication attempt, remove it with `history.replaceState`.
-- Errors distinguish room not found/expired, wrong password, participant limit, spectators disabled, and incompatible protocol.
+- A `#key` fragment password is read locally and prefilled into the join form. It never enters an HTTP request, and the browser never stores it; a reload re-supplies it by link or the door's prompt. Typed eight-symbol passwords use the room code's forgiving Crockford rules (case, hyphens, `O`/`0`, and `I`/`L`); anything not code-shaped passes through unchanged for compatibility.
+- Errors distinguish room not found/expired, `Password required`, `Incorrect password`, participant limit, spectators disabled, and incompatible protocol.
 
 ### 2. Lobby
 
@@ -36,14 +36,9 @@ The start area states occupied drafter count and blockers. Pending start-time ra
 
 ### 3. Draft pick
 
-Recommended document order:
+The room table gives the cards maximum space: masthead/footer chrome, the table heading, and the ordinary round/pick heading are absent. Connection status and the leave action live in the sidebar; the pick status remains available to assistive technology without occupying visible space. The review title remains visible. Practicing alone uses this same room table after the host fills seats with bots.
 
-1. room/phase heading and connection status;
-2. timer and pause state;
-3. seat strip with queued/not-queued state and pass direction;
-4. current pack heading and card buttons;
-5. own pool (or explicit hidden message);
-6. status feed.
+The sidebar carries the live pack/pick/queued caption, optional countdown, seat strip, connection state, leave action, and bounded status feed. The main column carries the current pack and own pool (or explicit hidden message).
 
 Every card is a native button in a semantic list. Its accessible name includes card name, pitch, cost when present, type, and treatment. The image uses empty alt text when the same information is in the button label. Tab traverses cards and controls; Enter queues the focused card. `aria-pressed=true`, a check icon, border/shape change, and visible `Queued` text identify the local provisional choice. Selecting another atomically updates both buttons and announces the new choice.
 
@@ -53,9 +48,11 @@ Image failure leaves a fixed-aspect placeholder containing the card name. The us
 
 ### 4. Timer and pause
 
-- Render an absolute server deadline locally with a `progress` element or equivalent `role=progressbar`, visible seconds, and a clock/urgency icon.
-- White-to-red interpolation is supplemental. Add persistent text (`Time remaining`) and non-colour urgency states (`Half time`, `Final 10 seconds`, `Final 5 seconds`).
+- Render an absolute server deadline locally with a `progress` element or equivalent `role=progressbar`, visible seconds, and a clock/urgency icon. A server acceleration reduces that same bar to the remaining sliver; it never starts a fresh five-second bar.
+- Keep the caption visible during picking and review even without pick timers: `Pack R · Pick P · X/Y picked` or `Pack N review`, using middle dots in the picking caption. Show the countdown only while a deadline exists.
+- White-to-red interpolation is supplemental. Add non-colour urgency states (`Half time`, `Final 10 seconds`, `Final 5 seconds`).
 - Avoid announcing every animation frame. Use a polite live region only at meaningful thresholds and pause/resume/deadline.
+- Synthesized WebAudio cues provide a short pop for a newly visible status line, a beep for a newly identified private pack, and one countdown tick at each whole second from five through one, with a higher final tick. Schedule countdown tones against the audio clock when the deadline arrives so background timer throttling cannot delay them. Create and resume the audio context synchronously in the create/join submit gesture; unsupported or refused audio remains silent. Do not fetch audio or add a CSP media origin.
 - `prefers-reduced-motion: reduce` removes sweeping, pulse, card movement, and drag animations; the numeric/progress state still changes.
 - Pause displays a prominent `Paused` heading/icon and frozen time. Card queue changes remain usable. Only the connected host sees pause/resume controls.
 
@@ -77,10 +74,11 @@ Display a persistent `Spectating` role label and a labelled player selector. Cha
 
 ### 7. Completion
 
-Show pool summary and two clear actions:
+Above the face-up pool, show the final draft ring with the same seat rows used in the lobby, but without drag, drop, picker, or removal controls. Preserve final ring order and bot icons, and mark the viewing drafter's seat `(you)`. For an even-sized pod, accent the seat opposite that drafter and name the opponent below the table: opposite seats pair in round one, so at eight seats 1 plays 5, 2 plays 6, 3 plays 7, and 4 plays 8. A spectator sees the unaccented table, and an odd-sized pod has no opponent accent or note. Hide this frozen table when the room ends and the forms-only door returns.
 
-1. `Create in Fabrary`—open the pre-populated import URL [FABR-1][FABR-2]. Explain briefly that sign-in and hero selection may be required.
-2. `Copy Fabrary list`—always available. On success announce `List copied`; on denial reveal a selected text area and `Open Fabrary import`.
+Show the pool and a results section accessibly named `Take your pool to Fabrary`, but no visible section heading or explanatory paragraphs. Keep only the `Open a pre-filled import in Fabrary` link, the selectable copyable list, and its copy control [FABR-1][FABR-2]. Both export forms carry the same padded local finish-time name, for example `Draft Table 2026-08-09 21:47`. On copy success announce `Copied`; on denial select the list and tell the drafter to copy it manually.
+
+In a completed room, replace the sidebar's `Leave the room` button with a primary blue `Export to Fabrary` link below the status feed. It opens the same pre-filled URL, including the same finish-time name, as the results link. Every other room phase shows `Leave the room`; ending the room restores it. A completed room deliberately has no leave control and expires within one hour.
 
 Show room expiry as `Available until <local time>` and announce terminal closure.
 
@@ -91,13 +89,14 @@ Show room expiry as `Available until <local time>` and announce terminal closure
 - Rainbow Foil uses a restrained, consistent CSS art treatment that does not reduce text/image contrast, plus a foil/spark icon next to the card name and the visible text/accessible name `Rainbow Foil`.
 - Connection uses icon + text (`Connected`, `Disconnected`), queue uses icon + text, and pass direction uses an arrow + `Left`/`Right`.
 - Minimum touch targets 44×44 CSS pixels where practical; cards may be larger.
-- Avoid hover-only information and horizontal page scroll. Card grids may use contained, labelled horizontal scrolling on small phones only as a secondary adaptation.
+- Avoid hover-only information and horizontal page scroll. A pool card's full-art preview appears on both pointer hover and keyboard focus, uses one pointer-transparent `aria-hidden` page overlay, and flips or clamps at window edges. Card grids may use contained, labelled horizontal scrolling on small phones only as a secondary adaptation.
 
 ## Responsive behavior
 
 - Desktop: seat strip and pack/pool columns can coexist.
 - Tablet: pack stays primary; pool collapses below or into a labelled disclosure when allowed.
-- Phone: one-column pack, compact seat status, sticky timer/queued summary, and no loss of commands. Seat arrangement may switch from spatial board to ordered destination controls.
+- Wide screens: the pack uses five fluid `minmax(0, 1fr)` columns so intrinsic image width cannot cause page overflow.
+- Phone (below 42rem): the pack switches to one column; use compact seat status and no loss of commands. Seat arrangement may switch from spatial board to ordered destination controls.
 - Test portrait/landscape tablet dimensions and zoom to 200% without obscured controls.
 
 ## Status and live regions

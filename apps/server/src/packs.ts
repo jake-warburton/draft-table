@@ -5,7 +5,7 @@
  * `apps/web/src/cards.ts`: one weighted layout is chosen from the exact source-order weights,
  * then each of the fourteen positions draws a weighted identity from that position's pool
  * without replacement within that pool. Cross-pool overlap is legal and never deduplicated.
- * The two copies are deliberate for now — pack construction has no reviewed shared export yet —
+ * The two copies are deliberate for now - pack construction has no reviewed shared export yet -
  * and the server's copy carries no display labels, because every client owns the snapshot and
  * renders a card from its identity alone.
  */

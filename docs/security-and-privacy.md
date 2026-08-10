@@ -27,7 +27,7 @@ Strong anti-cheat against a determined user controlling their browser is not an 
 
 ### Transport and storage
 
-The room password is a casual access gate, not account-grade authentication. The browser reads `#password=<encoded>` locally and sends the value only in the first WSS message over TLS. It is absent from HTTP path/query, request logs, and Referrer headers. Remove it from the visible address with `history.replaceState` after reading.
+The room password is a casual access gate, not account-grade authentication. The browser reads `#key=<encoded>` locally, prefills the join form, and sends the value only in the first WSS message over TLS. It is absent from HTTP path/query, request logs, and Referrer headers. The fragment remains in the invite URL so the drafter can retry a refused join.
 
 Store a salted verifier protected with a deployment secret and compare in constant time. Do not log plaintext/verifier. A memory-hard server KDF may not fit the 10 ms Free CPU budget [CF-1]; do not claim offline-brute-force resistance without a measured design. Add per-room/per-network-prefix bounded attempt throttling and generic wrong-password errors.
 
@@ -40,7 +40,7 @@ A fragment reduces accidental HTTP/referrer disclosure but is still visible to:
 - browser extensions and any same-page script;
 - malicious code introduced by XSS/dependencies.
 
-Draft Table should ship no third-party analytics/ad scripts, use strict CSP, and retain fragment plaintext only in memory. `Copy link + password` should require re-entry after a reload rather than persisting plaintext merely for convenience.
+Draft Table should ship no third-party analytics/ad scripts and use strict CSP. The copied invite includes the password fragment; the browser never stores the password, so room access travels only with the link itself or whoever reads it off the lobby wall.
 
 ## Room codes and abuse
 
@@ -100,7 +100,10 @@ Fabrary is contacted only after an explicit completion action. Query parameters 
 | Pools/packs/queues/RNG state | Authoritative draft | Room snapshot | Until room deletion |
 | Status feed | Material room events | Bounded room snapshot | Until room deletion |
 | WebSocket attachment | Connection identity/POV | Cloudflare socket attachment | Socket close/room deletion |
+| Anonymous event name and numeric counts | Aggregate room usage measurement | Cloudflare Analytics Engine | Cloudflare dataset retention |
 | IP/platform metadata | Network/abuse/Cloudflare operation | Cloudflare transient/logs | Minimize; configure/document separately before launch |
+
+Usage data points contain no room code, display name, credential, or other participant identifier. Their binding is optional and best-effort. Static page views remain in Cloudflare's built-in Workers metrics; Draft Table adds no client analytics script, cookie, or beacon.
 
 No email, payment, account, chat, contacts, precise location, analytics profile, or replay log. Completed rooms delete at one hour. Explicit all-left rooms delete immediately. An all-disconnected lobby deletes after 30 minutes; an all-disconnected paused started draft, or an all-disconnected timer-off started draft waiting with no connected drafter, deletes after 24 hours. Successful reconnect resets the applicable cleanup generation/grace period.
 
@@ -110,7 +113,7 @@ Allowed: room code hash, protocol version, command type, safe error code, state 
 
 ## LSS and public-repository boundary
 
-Use the exact third-party-app disclaimer required by current LSS terms and `© Legend Story Studios` by card images/footer [FAB-6]. No FAB/LSS/set logos, copied product backgrounds, or trade dress. The captain accepted proceeding without separate written confirmation, but the terms remain revocable and restrict commercial-entity third-party apps; free/open source does not eliminate that risk. The repository MIT license covers Draft Table's own software only and does not relicense card data, images, names, trademarks, or other LSS property. Material terms drift reopens launch review.
+Before any public release, restore visible use of the exact third-party-app disclaimer required by current LSS terms and `© Legend Story Studios` by card images or in the product footer [FAB-6]; the development shell currently carries neither visible line, while the README retains the full disclaimer. No FAB/LSS/set logos, copied product backgrounds, or trade dress. The captain accepted proceeding without separate written confirmation, but the terms remain revocable and restrict commercial-entity third-party apps; free/open source does not eliminate that risk. The repository MIT license covers Draft Table's own software only and does not relicense card data, images, names, trademarks, or other LSS property. Material terms drift reopens launch review.
 
 ## Threat-focused acceptance cases
 

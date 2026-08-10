@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   COMPLETED_ROOM_TTL_MS,
   CONFIRMATION_SECONDS,
+  MAX_PARTICIPANTS,
   PICK_SECONDS,
   REVIEW_SECONDS,
   RoomObject
@@ -58,7 +59,7 @@ const makeTools = (start) => {
   };
 };
 
-const makeRoom = (start = CREATED_AT) => {
+const makeRoom = (start = CREATED_AT, env = undefined) => {
   const storage = makeStorage();
   const { state: clock, tools } = makeTools(start);
   const sockets = [];
@@ -73,7 +74,7 @@ const makeRoom = (start = CREATED_AT) => {
       return run;
     }
   };
-  const room = new RoomObject(state, undefined, tools);
+  const room = new RoomObject(state, env, tools);
   return { room, storage, clock, sockets };
 };
 
@@ -377,7 +378,7 @@ test("the review pauses the table for a minute and shows the pile face up", asyn
   const lobby = await openLobby();
   await startDraft(lobby);
 
-  for (let commit = 0; commit < PACK_SIZE - 1; commit += 1) {
+  for (let commit = 0; commit < PACK_SIZE; commit += 1) {
     lobby.clock.now = lobby.storage.map.get("room").deadlineAt;
     await lobby.room.alarm();
   }
@@ -399,29 +400,96 @@ test("the review pauses the table for a minute and shows the pile face up", asyn
   assert.equal(nextView.pool, null, "and the pile is face down again");
 });
 
-test("with timers off, the pick waits for everyone and then closes in five seconds", async () => {
+test("the forced last card is a real five-second pick on the table, not a silent bank", async () => {
+  const lobby = await openLobby();
+  await startDraft(lobby);
+  // Burn thirteen judge deadlines; the fourteenth card of every pack remains in flight.
+  for (let commit = 0; commit < PACK_SIZE - 1; commit += 1) {
+    lobby.clock.now = lobby.storage.map.get("room").deadlineAt;
+    await lobby.room.alarm();
+  }
+
+  const window = lobby.storage.map.get("room");
+  assert.equal(window.phase, "picking", "the round is not over: the last card is on the table");
+  assert.equal(window.draft.pick, PACK_SIZE);
+  assert.equal(window.deadlineAt, lobby.clock.now + CONFIRMATION_SECONDS * 1000,
+    "the forced pick gets the five-second window, not a judge clock");
+  const view = privateViews(lobby.host).at(-1).payload;
+  assert.equal(view.pack.cards.length, 1, "one card, visibly there to click");
+
+  // Clicking it queues like any other pick, and the window is never extended by it.
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: PACK_SIZE, cardInstanceId: view.pack.cards[0].instanceId
+  }));
+  assert.equal(lobby.storage.map.get("room").deadlineAt, window.deadlineAt);
+
+  lobby.clock.now = window.deadlineAt;
+  await lobby.room.alarm();
+  const after = lobby.storage.map.get("room");
+  assert.equal(after.phase, "review", "the window closes the pack whether or not anyone clicked");
+  assert.ok(after.draft.pickedPools.every((pool) => pool.cards.length === PACK_SIZE),
+    "every card of the pack, the forced one included, reached a pool");
+});
+
+test("with timers off, the forced last card still gets its visible window", async () => {
   const lobby = await openLobby({ timers: false });
   await startDraft(lobby);
-  assert.equal(lobby.storage.map.get("room").deadlineAt, null, "no clock until everyone queues");
+  // Both drafters queue through the first thirteen picks; each pick commits instantly.
+  for (let pick = 1; pick < PACK_SIZE; pick += 1) {
+    for (const socket of [lobby.host, lobby.guest]) {
+      const view = privateViews(socket).at(-1).payload;
+      await lobby.room.webSocketMessage(socket, envelope("queue_pick", {
+        round: 1, pick, cardInstanceId: view.pack.cards[0].instanceId
+      }));
+    }
+  }
+
+  const window = lobby.storage.map.get("room");
+  assert.equal(window.draft.pick, PACK_SIZE);
+  assert.equal(window.deadlineAt, lobby.clock.now + CONFIRMATION_SECONDS * 1000,
+    "the one exception to a clockless room: the forced pick's visible window");
+
+  // Every connected human clicks, but readiness cannot bypass the forced pick's full window.
+  for (const socket of [lobby.host, lobby.guest]) {
+    const view = privateViews(socket).at(-1).payload;
+    await lobby.room.webSocketMessage(socket, envelope("queue_pick", {
+      round: 1, pick: PACK_SIZE, cardInstanceId: view.pack.cards[0].instanceId
+    }));
+  }
+  const queued = lobby.storage.map.get("room");
+  assert.equal(queued.phase, "picking", "all queued does not commit the forced pick early");
+  assert.equal(queued.draft.pick, PACK_SIZE);
+  assert.equal(queued.draft.provisionalPicks.length, 2);
+  assert.equal(queued.deadlineAt, window.deadlineAt, "queueing does not move the forced deadline");
+
+  lobby.clock.now = window.deadlineAt;
+  await lobby.room.alarm();
+  assert.equal(lobby.storage.map.get("room").phase, "review",
+    "the recorded deadline alone commits the forced pick");
+});
+
+test("with timers off, the last pick needed commits the round there and then", async () => {
+  const lobby = await openLobby({ timers: false });
+  await startDraft(lobby);
+  assert.equal(lobby.storage.map.get("room").deadlineAt, null, "no clock while anyone is thinking");
 
   const hostView = privateViews(lobby.host)[0].payload;
   const guestView = privateViews(lobby.guest)[0].payload;
   await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
     round: 1, pick: 1, cardInstanceId: hostView.pack.cards[0].instanceId
   }));
-  assert.equal(lobby.storage.map.get("room").deadlineAt, null);
+  const waiting = lobby.storage.map.get("room");
+  assert.equal(waiting.deadlineAt, null, "one drafter still thinking, so nothing commits");
+  assert.equal(waiting.draft.pick, 1);
 
   await lobby.room.webSocketMessage(lobby.guest, envelope("queue_pick", {
     round: 1, pick: 1, cardInstanceId: guestView.pack.cards[0].instanceId
   }));
-  const confirmed = lobby.storage.map.get("room");
-  assert.equal(confirmed.deadlineAt, CREATED_AT + CONFIRMATION_SECONDS * 1000);
-
-  lobby.clock.now = confirmed.deadlineAt;
-  await lobby.room.alarm();
   const next = lobby.storage.map.get("room");
-  assert.equal(next.draft.pick, 2);
-  assert.equal(next.deadlineAt, null, "the next pick waits again");
+  assert.equal(next.draft.pick, 2, "the last queue commits the pick immediately");
+  assert.equal(next.deadlineAt, null, "and the next pick waits without a clock");
+  const committed = privateViews(lobby.guest).at(-1).payload;
+  assert.equal(committed.pack.cards.length, PACK_SIZE - 1, "the passed pack is one card lighter");
 });
 
 test("a disconnect shrinks the table's patience to the ones still here", async () => {
@@ -438,8 +506,28 @@ test("a disconnect shrinks the table's patience to the ones still here", async (
   const snapshot = lobby.storage.map.get("room");
   assert.equal(snapshot.deadlineAt, CREATED_AT + CONFIRMATION_SECONDS * 1000,
     "everyone still here has queued, so the pick closes");
+  const changed = frames(lobby.host, "deadline_changed").at(-1);
+  assert.deepEqual(changed.payload, {
+    phase: "picking", deadlineAt: snapshot.deadlineAt, accelerated: true
+  }, "a disconnect that completes readiness announces the same accelerated server clock");
   const seat = snapshot.draft.seats.find((entry) => entry.occupantId === lobby.guestId);
   assert.equal(seat.connected, false, "the seat notes the absence and is never vacated");
+});
+
+test("with timers off, a disconnect that completes readiness commits immediately", async () => {
+  const lobby = await openLobby({ timers: false });
+  await startDraft(lobby);
+  const hostView = privateViews(lobby.host)[0].payload;
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: 1, cardInstanceId: hostView.pack.cards[0].instanceId
+  }));
+  assert.equal(lobby.storage.map.get("room").draft.pick, 1, "the connected guest is still needed");
+
+  lobby.guest.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.guest);
+  const advanced = lobby.storage.map.get("room");
+  assert.equal(advanced.draft.pick, 2, "shrinking readiness commits through the same resolve path");
+  assert.equal(advanced.deadlineAt, null, "no hidden confirmation clock was introduced");
 });
 
 test("a drafter reconnecting mid-draft gets the draft back, not a lobby", async () => {
@@ -464,6 +552,61 @@ test("a drafter reconnecting mid-draft gets the draft back, not a lobby", async 
   assert.equal(seat.connected, true);
 });
 
+test("an untimed reconnect commits when the returning queued drafter is the readiness set", async () => {
+  const lobby = await openLobby({ timers: false });
+  await startDraft(lobby);
+  const credential = frames(lobby.host, "hello_ack")[0].payload.credential;
+  const hostView = privateViews(lobby.host)[0].payload;
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: 1, cardInstanceId: hostView.pack.cards[0].instanceId
+  }));
+
+  lobby.host.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.host);
+  lobby.guest.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.guest);
+  assert.equal(lobby.storage.map.get("room").draft.pick, 1, "nobody connected cannot confirm");
+
+  const { socket: back } = await connect(lobby);
+  await lobby.room.webSocketMessage(back, envelope("hello", { credential }));
+  const advanced = lobby.storage.map.get("room");
+  assert.equal(advanced.draft.pick, 2, "the returning queued drafter commits the waiting pick");
+  assert.equal(advanced.deadlineAt, null, "reconnect does not invent an untimed deadline");
+  assert.equal(frames(back, "snapshot")[0].payload.draft.pick, 2,
+    "the reconnect response already contains the committed pick");
+  assert.equal(privateViews(back).at(-1).payload.pack.cards.length, PACK_SIZE - 1);
+});
+
+test("a timed reconnect accelerates when the returning queued drafter is the readiness set", async () => {
+  const lobby = await openLobby();
+  await startDraft(lobby);
+  const credential = frames(lobby.host, "hello_ack")[0].payload.credential;
+  const hostView = privateViews(lobby.host)[0].payload;
+  await lobby.room.webSocketMessage(lobby.host, envelope("queue_pick", {
+    round: 1, pick: 1, cardInstanceId: hostView.pack.cards[0].instanceId
+  }));
+
+  lobby.host.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.host);
+  lobby.guest.closed = { code: 1001, reason: "gone" };
+  await lobby.room.webSocketClose(lobby.guest);
+  const originalDeadline = lobby.storage.map.get("room").deadlineAt;
+
+  const { socket: back } = await connect(lobby);
+  await lobby.room.webSocketMessage(back, envelope("hello", { credential }));
+  const accelerated = lobby.storage.map.get("room");
+  assert.ok(accelerated.deadlineAt < originalDeadline);
+  assert.equal(accelerated.deadlineAt, CREATED_AT + CONFIRMATION_SECONDS * 1000,
+    "reconnect applies the same confirmation floor as the last queue");
+  assert.equal(accelerated.deadlineAccelerated, true);
+  assert.equal(lobby.storage.alarms.at(-1), accelerated.deadlineAt);
+  const changed = frames(back, "deadline_changed");
+  assert.equal(changed.length, 1, "the shortened clock is announced once");
+  assert.deepEqual(changed[0].payload, {
+    phase: "picking", deadlineAt: accelerated.deadlineAt, accelerated: true
+  });
+});
+
 test("a stranger mid-draft is a spectator, or nothing where spectators are off", async () => {
   const open = await openLobby();
   await startDraft(open);
@@ -485,11 +628,22 @@ test("a stranger mid-draft is a spectator, or nothing where spectators are off",
   assert.equal(refused.closed?.code, 4001);
 });
 
-test("bots fill the empty seats by default and the lone host drafts a full pod", async () => {
+test("the host fills the empty seats with named bots and drafts a full pod", async () => {
   const context = makeRoom();
   const created = await (await initialize(context.room, {})).json();
   const { socket: host } = await connect(context);
   await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const lobby = context.storage.map.get("room");
+  const botRows = lobby.participants.filter((entry) => entry.bot === true);
+  assert.equal(botRows.length, 7, "every empty seat takes a bot participant");
+  assert.deepEqual(botRows.map((entry) => entry.name), ["Bot 1", "Bot 2", "Bot 3", "Bot 4", "Bot 5", "Bot 6", "Bot 7"]);
+  assert.ok(botRows.every((entry) => entry.connected === false), "a bot never connects");
+  const layout = frames(host, "participants_changed").at(-1);
+  assert.equal(layout.payload.participants.filter((entry) => entry.bot === true).length, 7,
+    "the lobby can see which rows are bots");
+
   const version = context.storage.map.get("room").stateVersion;
   await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
 
@@ -502,11 +656,147 @@ test("bots fill the empty seats by default and the lone host drafts a full pod",
   const announced = frames(host, "phase_changed").at(-1);
   const botSeats = announced.payload.seats.filter((seat) => seat.bot === true);
   assert.equal(botSeats.length, 7, "the table can see which seats are bots");
-  assert.ok(botSeats.every((seat) => seat.participantId === null), "a bot seat names no participant");
+  const botIds = new Set(botRows.map((entry) => entry.id));
+  assert.ok(botSeats.every((seat) => botIds.has(seat.participantId)),
+    "a bot seat names its own participant row, so the board can name the bot");
   assert.ok(botSeats.every((seat) => seat.hasQueued === true), "and every bot shows as picked");
 
   const view = privateViews(host).at(-1);
   assert.equal(view.payload.pack.cards.length, 14, "the human's pack is untouched by bot queues");
+});
+
+test("filling bots respects the participant cap in crowded lobbies", async () => {
+  const prepareCrowdedLobby = async (participantCount) => {
+    const context = makeRoom();
+    const created = await (await initialize(context.room, {})).json();
+    const { socket: host } = await connect(context);
+    await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+    for (let index = 1; index < participantCount; index += 1) {
+      const { socket } = await connect(context);
+      await context.room.webSocketMessage(socket, envelope("hello", {}));
+    }
+    return { ...context, host };
+  };
+
+  const full = await prepareCrowdedLobby(MAX_PARTICIPANTS);
+  const fullBefore = full.storage.map.get("room");
+  const lastSeated = fullBefore.participants.find((entry) => entry.seat === 7);
+  await full.room.webSocketMessage(full.host, envelope("move_participant", {
+    participantId: lastSeated.id, destination: "spectators"
+  }));
+  const fullVersion = full.storage.map.get("room").stateVersion;
+  await full.room.webSocketMessage(full.host, envelope("fill_bots", {}));
+  const fullAfter = full.storage.map.get("room");
+  assert.equal(fullAfter.participants.length, MAX_PARTICIPANTS);
+  assert.equal(fullAfter.participants.filter((entry) => entry.bot === true).length, 0,
+    "a full lobby gains no bots even when it has an empty seat");
+  assert.equal(fullAfter.stateVersion, fullVersion, "a capped fill is an acknowledged no-op");
+  assert.equal(frames(full.host, "ack").at(-1).payload.applied, true);
+
+  const partial = await prepareCrowdedLobby(MAX_PARTICIPANTS - 2);
+  const seatedToRail = partial.storage.map.get("room").participants
+    .filter((entry) => entry.seat !== null && entry.seat >= 2);
+  for (const participant of seatedToRail) {
+    await partial.room.webSocketMessage(partial.host, envelope("move_participant", {
+      participantId: participant.id, destination: "spectators"
+    }));
+  }
+  await partial.room.webSocketMessage(partial.host, envelope("fill_bots", {}));
+  const partialAfter = partial.storage.map.get("room");
+  const bots = partialAfter.participants.filter((entry) => entry.bot === true);
+  assert.equal(partialAfter.participants.length, MAX_PARTICIPANTS,
+    "bot fill stops when the participant cap is reached");
+  assert.deepEqual(bots.map((entry) => entry.seat), [2, 3],
+    "only the first empty seats are filled up to the remaining capacity");
+});
+
+test("a bot can be moved and removed like anyone, but never sent to the rail", async () => {
+  const context = makeRoom();
+  const created = await (await initialize(context.room, {})).json();
+  const { socket: host } = await connect(context);
+  await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+
+  const bot = context.storage.map.get("room").participants.find((entry) => entry.bot === true);
+  const hostRow = context.storage.map.get("room").participants.find((entry) => entry.host);
+  await context.room.webSocketMessage(host, envelope("move_participant", {
+    participantId: bot.id, destination: hostRow.seat
+  }));
+  const swapped = context.storage.map.get("room");
+  assert.equal(swapped.participants.find((entry) => entry.id === bot.id).seat, hostRow.seat,
+    "a bot swaps into an occupied seat like anyone");
+  assert.equal(swapped.participants.find((entry) => entry.id === hostRow.id).seat, bot.seat);
+
+  await context.room.webSocketMessage(host, envelope("move_participant", {
+    participantId: bot.id, destination: "spectators"
+  }));
+  assert.equal(lastError(host).payload.code, "invalid_target", "the rail is for people");
+
+  await context.room.webSocketMessage(host, envelope("remove_participant", { participantId: bot.id }));
+  const removed = context.storage.map.get("room");
+  assert.ok(removed.participants.every((entry) => entry.id !== bot.id), "a bot removes cleanly");
+
+  // Refilling tops the table back up without duplicating the bots that stayed.
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const refilled = context.storage.map.get("room");
+  assert.equal(refilled.participants.filter((entry) => entry.bot === true).length, 7);
+  assert.equal(new Set(refilled.participants.map((entry) => entry.name)).size,
+    refilled.participants.length, "every name at the table stays distinct");
+});
+
+test("a spectator taking a bot seat removes the displaced bot", async () => {
+  const lobby = await openLobby();
+  await lobby.room.webSocketMessage(lobby.host, envelope("fill_bots", {}));
+  await lobby.room.webSocketMessage(lobby.host, envelope("move_participant", {
+    participantId: lobby.guestId, destination: "spectators"
+  }));
+
+  const before = lobby.storage.map.get("room");
+  const bot = before.participants.find((entry) => entry.bot === true);
+  const participantCount = before.participants.length;
+  await lobby.room.webSocketMessage(lobby.host, envelope("move_participant", {
+    participantId: lobby.guestId, destination: bot.seat
+  }));
+
+  const after = lobby.storage.map.get("room");
+  assert.equal(after.participants.find((entry) => entry.id === lobby.guestId).seat, bot.seat);
+  assert.ok(after.participants.every((entry) => entry.id !== bot.id),
+    "the displaced bot leaves the room instead of becoming a spectator");
+  assert.equal(after.participants.length, participantCount - 1);
+  assert.ok(after.participants.every((entry) => entry.bot !== true || entry.seat !== null),
+    "no bot can land on the spectator rail");
+  assert.equal(frames(lobby.host, "participants_changed").at(-1).payload.participants.length,
+    participantCount - 1, "the participant-list broadcast reflects the removed bot");
+});
+
+test("the ladder lets a player claim a bot's seat by themself", async () => {
+  const lobby = await openLobby();
+  await lobby.room.webSocketMessage(lobby.host, envelope("fill_bots", {}));
+
+  const before = lobby.storage.map.get("room");
+  const guestSeat = before.participants.find((entry) => entry.id === lobby.guestId).seat;
+  const bot = before.participants.find((entry) => entry.bot === true);
+  await lobby.room.webSocketMessage(lobby.guest, envelope("move_participant", {
+    participantId: lobby.guestId, destination: bot.seat
+  }));
+  const swapped = lobby.storage.map.get("room");
+  assert.equal(swapped.participants.find((entry) => entry.id === lobby.guestId).seat, bot.seat,
+    "a seated player claims the bot's chair on their own say-so");
+  assert.equal(swapped.participants.find((entry) => entry.id === bot.id).seat, guestSeat,
+    "the placeholder keeps the pod whole by taking the vacated chair");
+
+  // From the rail the same claim removes the bot, because nothing may land on the rail in its place.
+  await lobby.room.webSocketMessage(lobby.guest, envelope("move_participant", {
+    participantId: lobby.guestId, destination: "spectators"
+  }));
+  const target = lobby.storage.map.get("room").participants.find((entry) => entry.bot === true);
+  await lobby.room.webSocketMessage(lobby.guest, envelope("move_participant", {
+    participantId: lobby.guestId, destination: target.seat
+  }));
+  const after = lobby.storage.map.get("room");
+  assert.equal(after.participants.find((entry) => entry.id === lobby.guestId).seat, target.seat);
+  assert.ok(after.participants.every((entry) => entry.id !== target.id),
+    "the bot a returning spectator displaces leaves the room");
 });
 
 test("after the human queues, the confirmation closes the pick and the bots queue again", async () => {
@@ -514,6 +804,7 @@ test("after the human queues, the confirmation closes the pick and the bots queu
   const created = await (await initialize(context.room, {})).json();
   const { socket: host } = await connect(context);
   await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
   const version = context.storage.map.get("room").stateVersion;
   await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
 
@@ -524,17 +815,267 @@ test("after the human queues, the confirmation closes the pick and the bots queu
   const queuedRoom = context.storage.map.get("room");
   assert.ok(queuedRoom.deadlineAt <= context.clock.now + 5_000,
     "with the whole table queued, the confirmation floor is the only wait");
+  const announced = frames(host, "deadline_changed").at(-1);
+  assert.equal(announced.payload.deadlineAt, queuedRoom.deadlineAt,
+    "every client hears the shortened deadline the moment it shortens");
+  assert.equal(announced.payload.accelerated, true, "and hears that it is a reduction, not a fresh clock");
 
   context.clock.now = queuedRoom.deadlineAt;
   await context.room.alarm();
   const advanced = context.storage.map.get("room");
   assert.equal(advanced.draft.pick, 2, "the pick resolved");
   assert.equal(advanced.draft.provisionalPicks.length, 7, "the bots queued for the fresh pick at once");
-  assert.equal(advanced.draft.provisionalPicks.filter((entry) => entry.seatId === "seat-1").length, 0,
+  // The start-time shuffle may have seated the human anywhere in the ring.
+  const humanSeat = advanced.draft.seats.find((seat) => seat.controller === "human").id;
+  assert.equal(advanced.draft.provisionalPicks.filter((entry) => entry.seatId === humanSeat).length, 0,
     "and the human has not");
 });
 
-test("bots off is a humans-only table, exactly as before", async () => {
+test("twenty-four dealt packs are globally unique and a full draft accounts for every card", async () => {
+  const context = makeRoom();
+  const created = await (await initialize(context.room, { timers: false })).json();
+  const { socket: host } = await connect(context);
+  await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const version = context.storage.map.get("room").stateVersion;
+  await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
+
+  // Every pack of all three rounds exists in storage before anyone picks. Identities may
+  // repeat across packs - the set is small and repeats are the honest arithmetic - but no
+  // card instance is ever dealt twice, and no two packs hold the same cards.
+  const started = context.storage.map.get("room");
+  const dealt = [...started.draft.packsInFlight, ...started.draft.unopenedRounds.flat()];
+  assert.equal(dealt.length, 24, "three rounds of eight packs are dealt up front");
+  const instances = dealt.flatMap((pack) => pack.cards.map((card) => card.instanceId));
+  assert.equal(instances.length, 24 * PACK_SIZE);
+  assert.equal(new Set(instances).size, instances.length, "no card instance is ever dealt twice");
+  const contents = dealt.map((pack) => pack.cards.map((card) => card.cardId).sort().join("|"));
+  assert.equal(new Set(contents).size, 24, "no two packs hold an identical set of cards");
+
+  // The human takes the first card of every pack. Ordinary untimed picks commit as soon
+  // as the last needed choice lands; each sole-card pick gets its required five-second
+  // confirmation window, which this deterministic clock advances explicitly.
+  let guard = 0;
+  for (;;) {
+    const snapshot = context.storage.map.get("room");
+    if (snapshot.phase === "complete") break;
+    assert.ok(guard < 60, "the draft must complete");
+    guard += 1;
+    if (snapshot.phase === "review") {
+      context.clock.now = snapshot.deadlineAt;
+      await context.room.alarm();
+      continue;
+    }
+    const view = privateViews(host).at(-1).payload;
+    await context.room.webSocketMessage(host, envelope("queue_pick", {
+      round: snapshot.draft.round, pick: snapshot.draft.pick,
+      cardInstanceId: view.pack.cards[0].instanceId
+    }));
+    const queued = context.storage.map.get("room");
+    if (queued.phase === "picking" && queued.draft.round === snapshot.draft.round
+      && queued.draft.pick === snapshot.draft.pick) {
+      assert.equal(view.pack.cards.length, 1, "only the forced final pick waits in an untimed room");
+      context.clock.now = queued.deadlineAt;
+      await context.room.alarm();
+    }
+  }
+
+  const pools = context.storage.map.get("room").draft.pickedPools;
+  assert.equal(pools.length, 8);
+  assert.ok(pools.every((pool) => pool.cards.length === 3 * PACK_SIZE),
+    "every seat drafted exactly forty-two cards");
+  const picked = pools.flatMap((pool) => pool.cards.map((card) => card.instanceId));
+  assert.equal(new Set(picked).size, 24 * PACK_SIZE, "every dealt card ends in exactly one pool");
+});
+
+test("a fresh join is counted only after its snapshot commits", async () => {
+  const points = [];
+  const context = makeRoom(CREATED_AT, {
+    USAGE: { writeDataPoint: (point) => points.push(point) }
+  });
+  const created = await (await initialize(context.room, {})).json();
+  const { socket } = await connect(context);
+  const put = context.storage.put;
+  context.storage.put = async () => { throw new Error("write refused"); };
+
+  await assert.rejects(
+    context.room.webSocketMessage(socket, envelope("hello", { hostClaim: created.hostClaim })),
+    /write refused/u
+  );
+  assert.deepEqual(points.map((point) => point.blobs[0]), ["room_created"]);
+
+  context.storage.put = put;
+  await context.room.webSocketMessage(socket, envelope("hello", { hostClaim: created.hostClaim }));
+  assert.deepEqual(points.map((point) => point.blobs[0]), ["room_created", "participant_joined"]);
+});
+
+test("analytics is best-effort when its optional binding is absent or refuses a write", async () => {
+  const absent = makeRoom();
+  const absentCreated = await (await initialize(absent.room, {})).json();
+  const { socket: absentHost } = await connect(absent);
+  await absent.room.webSocketMessage(absentHost, envelope("hello", { hostClaim: absentCreated.hostClaim }));
+  assert.equal(frames(absentHost, "hello_ack").length, 1, "a missing courtesy binding cannot affect the room");
+
+  const refused = makeRoom(CREATED_AT, {
+    USAGE: { writeDataPoint: () => { throw new Error("analytics refused"); } }
+  });
+  const response = await initialize(refused.room, {});
+  assert.equal(response.status, 201, "a refused room-created data point cannot affect creation");
+  const created = await response.json();
+  const { socket: refusedHost } = await connect(refused);
+  await refused.room.webSocketMessage(refusedHost, envelope("hello", { hostClaim: created.hostClaim }));
+  assert.equal(frames(refusedHost, "hello_ack").length, 1, "a refused join data point cannot affect joining");
+});
+
+test("fresh seated and railed joins are distinguished, while a returning credential is not recounted", async () => {
+  const points = [];
+  const context = makeRoom(CREATED_AT, {
+    USAGE: { writeDataPoint: (point) => points.push(point) }
+  });
+  await initialize(context.room, {});
+
+  const credentials = [];
+  for (let joiner = 0; joiner < 9; joiner += 1) {
+    const { socket } = await connect(context);
+    await context.room.webSocketMessage(socket, envelope("hello", {}));
+    credentials.push(frames(socket, "hello_ack")[0].payload.credential);
+  }
+
+  const joins = points.filter((point) => point.blobs[0] === "participant_joined");
+  assert.deepEqual(joins.map((point) => point.doubles), [
+    [1], [1], [1], [1], [1], [1], [1], [1], [0]
+  ], "the first eight fresh identities are seated and the ninth is on the rail");
+
+  const { socket: returning } = await connect(context);
+  await context.room.webSocketMessage(returning, envelope("hello", { credential: credentials[0] }));
+  assert.equal(points.filter((point) => point.blobs[0] === "participant_joined").length, 9,
+    "credential reclaim is not another join");
+});
+
+test("anonymous usage facts flow to the analytics dataset, carrying no identities", async () => {
+  const points = [];
+  const env = { USAGE: { writeDataPoint: (point) => points.push(point) } };
+  const context = makeRoom(CREATED_AT, env);
+  const created = await (await initialize(context.room, { timers: false })).json();
+  const { socket: host } = await connect(context);
+  await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim, name: "Jake" }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const version = context.storage.map.get("room").stateVersion;
+  await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
+
+  let guard = 0;
+  for (;;) {
+    const snapshot = context.storage.map.get("room");
+    if (snapshot.phase === "complete") break;
+    assert.ok(guard < 60, "the draft must complete");
+    guard += 1;
+    if (snapshot.phase === "review") {
+      context.clock.now = snapshot.deadlineAt;
+      await context.room.alarm();
+      continue;
+    }
+    const view = privateViews(host).at(-1).payload;
+    await context.room.webSocketMessage(host, envelope("queue_pick", {
+      round: snapshot.draft.round, pick: snapshot.draft.pick,
+      cardInstanceId: view.pack.cards[0].instanceId
+    }));
+    const queued = context.storage.map.get("room");
+    if (queued.phase === "picking" && queued.draft.round === snapshot.draft.round
+      && queued.draft.pick === snapshot.draft.pick) {
+      context.clock.now = queued.deadlineAt;
+      await context.room.alarm();
+    }
+  }
+
+  const events = points.map((point) => point.blobs[0]);
+  assert.deepEqual(events.slice(0, 2), ["room_created", "participant_joined"],
+    "the room and its first drafter are counted in order");
+  assert.deepEqual(points[1].doubles, [1], "a seated join counts as seated");
+  const started = points.find((point) => point.blobs[0] === "draft_started");
+  assert.deepEqual(started.doubles, [1, 7], "one human, seven bots");
+  const completed = points.find((point) => point.blobs[0] === "draft_completed");
+  assert.equal(completed.doubles[0], 8, "eight seats drafted");
+  assert.ok(completed.doubles[1] > 0, "the room's age at completion rides along");
+  const serialized = JSON.stringify(points);
+  assert.ok(!serialized.includes(CODE) && !serialized.includes("Jake") && !serialized.includes(created.hostClaim),
+    "no room code, display name, or credential ever enters a data point");
+});
+
+test("one pack keeps its integrity through every hand it passes at a full table", async () => {
+  const context = makeRoom();
+  const created = await (await initialize(context.room, { timers: false })).json();
+  const { socket: host } = await connect(context);
+  await context.room.webSocketMessage(host, envelope("hello", { hostClaim: created.hostClaim }));
+  await context.room.webSocketMessage(host, envelope("fill_bots", {}));
+  const version = context.storage.map.get("room").stateVersion;
+  await context.room.webSocketMessage(host, envelope("start_draft", { expectedStateVersion: version }));
+
+  const started = context.storage.map.get("room").draft;
+  const ring = started.seats.map((seat) => seat.id);
+  const neighbourOf = (seatId, direction) => {
+    const index = ring.indexOf(seatId);
+    return ring[direction === "left" ? (index + 1) % ring.length : (index - 1 + ring.length) % ring.length];
+  };
+  const poolOf = (draft, seatId) => draft.pickedPools.find((pool) => pool.seatId === seatId).cards;
+
+  // Follow the pack that opens at the first seat through all fourteen changes of possession:
+  // every time it moves, it must sit with exactly the right neighbour and hold exactly the
+  // previous cards minus the one card its previous holder took, in unchanged order.
+  const trackedId = started.packsInFlight[0].id;
+  const original = started.packsInFlight[0].cards.map((card) => card.instanceId);
+  assert.equal(original.length, PACK_SIZE);
+  const taken = [];
+  let guard = 0;
+  for (;;) {
+    const snapshot = context.storage.map.get("room");
+    if (snapshot.phase !== "picking") break;
+    assert.ok(guard < PACK_SIZE + 2, "round one must complete");
+    guard += 1;
+
+    const draft = snapshot.draft;
+    const before = draft.packsInFlight.find((pack) => pack.id === trackedId);
+    assert.ok(before !== undefined, "the tracked pack stays in flight for the whole round");
+    const holder = before.atSeatId;
+    const heldCards = before.cards.map((card) => card.instanceId);
+    const poolBefore = poolOf(draft, holder).length;
+
+    const view = privateViews(host).at(-1).payload;
+    await context.room.webSocketMessage(host, envelope("queue_pick", {
+      round: draft.round, pick: draft.pick, cardInstanceId: view.pack.cards[0].instanceId
+    }));
+    const queued = context.storage.map.get("room");
+    if (queued.phase === "picking" && queued.draft.pick === draft.pick) {
+      context.clock.now = queued.deadlineAt;
+      await context.room.alarm();
+    }
+
+    // The holder's pool grew by exactly the card that left the tracked pack.
+    const after = context.storage.map.get("room").draft;
+    const poolAfter = poolOf(after, holder);
+    assert.equal(poolAfter.length, poolBefore + 1, "the holder banked exactly one card");
+    const gained = poolAfter[poolAfter.length - 1].instanceId;
+    assert.ok(heldCards.includes(gained), "what the holder took is a card the pack really held");
+    taken.push(gained);
+
+    const passed = after.packsInFlight.find((pack) => pack.id === trackedId);
+    if (passed !== undefined) {
+      assert.equal(passed.atSeatId, neighbourOf(holder, draft.passDirection),
+        "the pack moved to exactly the right neighbour");
+      assert.deepEqual(passed.cards.map((card) => card.instanceId),
+        heldCards.filter((instanceId) => instanceId !== gained),
+        "the passed pack is the previous pack minus that one card, order untouched");
+    } else {
+      assert.equal(taken.length, PACK_SIZE, "the pack only ever disappears by running out");
+    }
+  }
+
+  assert.equal(taken.length, PACK_SIZE, "fourteen hands each took exactly one card from it");
+  assert.equal(new Set(taken).size, PACK_SIZE, "no card was ever taken twice");
+  assert.deepEqual([...taken].sort(), [...original].sort(),
+    "the fourteen cards taken are exactly the fourteen the pack was dealt with");
+});
+
+test("the accepted bots config is inert until the host fills seats", async () => {
   const lobby = await openLobby();
   await startDraft(lobby);
   const snapshot = lobby.storage.map.get("room");

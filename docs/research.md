@@ -17,7 +17,7 @@ Why it is the best fit [DATA-1][DATA-2][DATA-3]:
 - published JSON Schemas and semantic-versioned release tags;
 - direct raw-file URLs make a build-time, checksum-pinned import possible with no production API dependency.
 
-Recommended inputs are the tagged English `json/english/card.json`, `set.json`, schemas, and official Card Vault product membership—not `develop` and not a live fetch at application runtime. The build-time boundary checksum-pins that card input and `json-schema/card-schema.json` to one immutable v8.2.0 commit, then strictly validates their JSON encoding/envelope, duplicate keys, root shape, and full pinned Draft-04 conformance after both checksums complete. It now projects the validated public card fields for exact `set_id === "OMN"` rows, while a separate strict Card Vault path establishes canonical official product membership (including the nine IAR entries). The implemented reconciliation and classification scope—including recipe-pool identity resolution, weighted-layout resolution, collation-weight table compilation, bounded-ticket lookup, and one-sample uint32 composition—and remaining snapshot and runtime work are defined in [card snapshot reconciliation](rules-and-collation.md#card-snapshot-reconciliation). v8.2.0 was published 2026-06-30 and includes Omens; observed development commits continued through 2026-08-03 [DATA-4]. The project warns that past releases are not back-patched and recommends pinning a tag [DATA-2].
+Recommended inputs are the tagged English `json/english/card.json`, `set.json`, schemas, and official Card Vault product membership-not `develop` and not a live fetch at application runtime. The build-time boundary checksum-pins that card input and `json-schema/card-schema.json` to one immutable v8.2.0 commit, then strictly validates their JSON encoding/envelope, duplicate keys, root shape, and full pinned Draft-04 conformance after both checksums complete. It now projects the validated public card fields for exact `set_id === "OMN"` rows, while a separate strict Card Vault path establishes canonical official product membership (including the nine IAR entries). The implemented reconciliation and classification scope-including recipe-pool identity resolution, weighted-layout resolution, collation-weight table compilation, bounded-ticket lookup, and one-sample uint32 composition-and remaining snapshot and runtime work are defined in [card snapshot reconciliation](rules-and-collation.md#card-snapshot-reconciliation). v8.2.0 was published 2026-06-30 and includes Omens; observed development commits continued through 2026-08-03 [DATA-4]. The project warns that past releases are not back-patched and recommends pinning a tag [DATA-2].
 
 Observed Omens coverage at v8.2.0:
 
@@ -26,7 +26,7 @@ Observed Omens coverage at v8.2.0:
 - 482 OMN printing/treatment records;
 - zero missing image URLs among those records;
 - image host `legendstory-production-s3-public.s3.amazonaws.com`;
-- foiling and identity are separate, although many Rainbow Foils reuse the standard image URL, so treatment metadata—not URL shape—must drive the UI.
+- foiling and identity are separate, although many Rainbow Foils reuse the standard image URL, so treatment metadata-not URL shape-must drive the UI.
 
 Material gaps:
 
@@ -72,7 +72,7 @@ Card images are never copied into this repository. Under DT-9 they are copied in
 - no repository/deployment image-storage footprint;
 - image host receives the viewer's network request and can observe IP/headers;
 - URLs may change, throttle, or disappear without an API SLA;
-- availability must not affect server authority—name/treatment text remains usable if an image fails;
+- availability must not affect server authority-name/treatment text remains usable if an image fails;
 - use `Referrer-Policy: no-referrer`, explicit `img-src`, lazy loading, dimensions/aspect ratio, and a non-image accessible name;
 - persisting copies was reviewed and accepted as DT-9; transforming them was not, so images are copied byte for byte and never re-encoded.
 
@@ -87,7 +87,7 @@ The current LSS asset terms state [FAB-6]:
 - third-party service/rules apps and related APIs may be created subject to the document, must carry its specified non-affiliation/property disclaimer, cannot be directly monetized without permission, and may not be created by a commercial entity;
 - FAB/LSS logos must not be used in third-party applications and passing off is prohibited.
 
-Draft Table therefore uses no FAB/LSS/set logos or copied trade dress, includes the full concise disclaimer in the README and product footer, is free, and treats these permissions as revocable. Public self-hosters remain responsible for their own compliance. The captain accepted proceeding under these currently published terms without requiring separate written confirmation; any material terms change reopens the launch review.
+Draft Table therefore uses no FAB/LSS/set logos or copied trade dress, is free, and treats these permissions as revocable. The current disclaimer and browser-release attribution boundary is owned by [security and privacy](security-and-privacy.md#lss-and-public-repository-boundary). Public self-hosters remain responsible for their own compliance. The captain accepted proceeding under these currently published terms without requiring separate written confirmation; any material terms change reopens the launch review.
 
 ## Fabrary export/import research
 
@@ -138,22 +138,22 @@ All sources were accessed **2026-08-03** unless noted. Claims above are limited 
 
 ### Official Flesh and Blood
 
-- **[FAB-8]** [Comprehensive Rules §2.1.2a and §2.8](https://rules.fabtcg.com/en/cr/02-object-properties/) — pitch is part of identity with name; printed pitch 1/2/3 is typically associated with red/yellow/blue respectively, but pitch and color are explicitly independent and a card without printed pitch has no pitch property.
-- **[FAB-1]** [TRP §8, Limited Formats](https://rules.fabtcg.com/en/trp/08-limited-formats/) — current official draft pool, three-pack procedure, left/right/left passing, review restrictions, and official/non-called draft distinctions.
-- **[FAB-2]** [TRP Appendix A.3 and A.7](https://rules.fabtcg.com/en/trp/appendix/) — called-pick schedule, one-minute review, Omens' 14 limited cards, extra-card categories, and Omens of Arcana limited rule.
-- **[FAB-3]** [Omens product page](https://fabtcg.com/products/booster-set/omen/) — June 5 product information; 251 cards, 16 cards/pack, 24 packs/display, slot distribution, Cold Foil approximate frequency, and production-average disclaimer. WordPress product record modified 2026-05-29.
-- **[FAB-4]** [Omens Pre-Release Guide](https://fabtcg.com/articles/omens-of-the-third-age-pre-release-guide/) — May 29–June 4 events; eight packs; remove the last two cards; enumerated rear outcomes; exactly 30-card sealed deck. Article published 2026-05-26, modified 2026-07-20.
-- **[FAB-5]** [Card Legality Policy](https://fabtcg.com/rules-and-policy-center/card-legality-policy/) — new cards become legal on product release date; current format legality source.
-- **[FAB-6]** [Terms of Use for Game and Studio Assets and IP](https://fabtcg.com/resources/terms-use-licensed-assets/) — card-image, logo, asset, third-party-app, disclaimer, monetization, revocation, and commercial-entity terms.
-- **[FAB-7]** [Official Card Vault Omens product endpoint](https://api.cardvault.fabtcg.com/carddb/api/v1/product-cards/omens-of-the-third-age/) — research observed 260 product entries, image URLs, and nine `IAR` entries for the product released 2026-06-05; the checksum-pinned response observation is dated 2026-08-04. Endpoint returned `Access-Control-Allow-Origin: *`; no stability promise was found.
+- **[FAB-8]** [Comprehensive Rules §2.1.2a and §2.8](https://rules.fabtcg.com/en/cr/02-object-properties/) - pitch is part of identity with name; printed pitch 1/2/3 is typically associated with red/yellow/blue respectively, but pitch and color are explicitly independent and a card without printed pitch has no pitch property.
+- **[FAB-1]** [TRP §8, Limited Formats](https://rules.fabtcg.com/en/trp/08-limited-formats/) - current official draft pool, three-pack procedure, left/right/left passing, review restrictions, and official/non-called draft distinctions.
+- **[FAB-2]** [TRP Appendix A.3 and A.7](https://rules.fabtcg.com/en/trp/appendix/) - called-pick schedule, one-minute review, Omens' 14 limited cards, extra-card categories, and Omens of Arcana limited rule.
+- **[FAB-3]** [Omens product page](https://fabtcg.com/products/booster-set/omen/) - June 5 product information; 251 cards, 16 cards/pack, 24 packs/display, slot distribution, Cold Foil approximate frequency, and production-average disclaimer. WordPress product record modified 2026-05-29.
+- **[FAB-4]** [Omens Pre-Release Guide](https://fabtcg.com/articles/omens-of-the-third-age-pre-release-guide/) - May 29–June 4 events; eight packs; remove the last two cards; enumerated rear outcomes; exactly 30-card sealed deck. Article published 2026-05-26, modified 2026-07-20.
+- **[FAB-5]** [Card Legality Policy](https://fabtcg.com/rules-and-policy-center/card-legality-policy/) - new cards become legal on product release date; current format legality source.
+- **[FAB-6]** [Terms of Use for Game and Studio Assets and IP](https://fabtcg.com/resources/terms-use-licensed-assets/) - card-image, logo, asset, third-party-app, disclaimer, monetization, revocation, and commercial-entity terms.
+- **[FAB-7]** [Official Card Vault Omens product endpoint](https://api.cardvault.fabtcg.com/carddb/api/v1/product-cards/omens-of-the-third-age/) - research observed 260 product entries, image URLs, and nine `IAR` entries for the product released 2026-06-05; the checksum-pinned response observation is dated 2026-08-04. Endpoint returned `Access-Control-Allow-Origin: *`; no stability promise was found.
 
 ### Open card data
 
-- **[DATA-1]** [`the-fab-cube/flesh-and-blood-cards`](https://github.com/the-fab-cube/flesh-and-blood-cards) at release [`v8.2.0`](https://github.com/the-fab-cube/flesh-and-blood-cards/releases/tag/v8.2.0) — JSON/CSV card/printing data inspected for OMN coverage, treatments, expansion flags, and image hosts.
-- **[DATA-2]** [Upstream README at v8.2.0](https://github.com/the-fab-cube/flesh-and-blood-cards/blob/v8.2.0/README.md) — intended use, stable IDs, semantic version policy, tag-pinning guidance, and no back-patching promise.
-- **[DATA-3]** [Card JSON Schema at v8.2.0](https://github.com/the-fab-cube/flesh-and-blood-cards/blob/v8.2.0/json-schema/card-schema.json) and [schema index](https://github.com/the-fab-cube/flesh-and-blood-cards/blob/v8.2.0/documentation/json-schemas.md) — schema capability. Repository and GitHub metadata had no formal license file/detected license.
-- **[DATA-4]** [Upstream releases](https://github.com/the-fab-cube/flesh-and-blood-cards/releases) and [commit history](https://github.com/the-fab-cube/flesh-and-blood-cards/commits/develop/) — v8.0.0 (2025-06-27), v8.1.0 (2025-10-08), v8.2.0 (2026-06-30), plus active spoiler/fix commits observed through 2026-08-03.
-- **[DATA-5]** [`fabrary/cards`](https://github.com/fabrary/cards), package [`@flesh-and-blood/cards`](https://www.npmjs.com/package/@flesh-and-blood/cards) — typed transformed dataset, documented ~12 MB generated export, MIT package metadata, printing/image fields, and active v4.0.49 update observed 2026-08-01.
+- **[DATA-1]** [`the-fab-cube/flesh-and-blood-cards`](https://github.com/the-fab-cube/flesh-and-blood-cards) at release [`v8.2.0`](https://github.com/the-fab-cube/flesh-and-blood-cards/releases/tag/v8.2.0) - JSON/CSV card/printing data inspected for OMN coverage, treatments, expansion flags, and image hosts.
+- **[DATA-2]** [Upstream README at v8.2.0](https://github.com/the-fab-cube/flesh-and-blood-cards/blob/v8.2.0/README.md) - intended use, stable IDs, semantic version policy, tag-pinning guidance, and no back-patching promise.
+- **[DATA-3]** [Card JSON Schema at v8.2.0](https://github.com/the-fab-cube/flesh-and-blood-cards/blob/v8.2.0/json-schema/card-schema.json) and [schema index](https://github.com/the-fab-cube/flesh-and-blood-cards/blob/v8.2.0/documentation/json-schemas.md) - schema capability. Repository and GitHub metadata had no formal license file/detected license.
+- **[DATA-4]** [Upstream releases](https://github.com/the-fab-cube/flesh-and-blood-cards/releases) and [commit history](https://github.com/the-fab-cube/flesh-and-blood-cards/commits/develop/) - v8.0.0 (2025-06-27), v8.1.0 (2025-10-08), v8.2.0 (2026-06-30), plus active spoiler/fix commits observed through 2026-08-03.
+- **[DATA-5]** [`fabrary/cards`](https://github.com/fabrary/cards), package [`@flesh-and-blood/cards`](https://www.npmjs.com/package/@flesh-and-blood/cards) - typed transformed dataset, documented ~12 MB generated export, MIT package metadata, printing/image fields, and active v4.0.49 update observed 2026-08-01.
 
 ### Captain-approved community evidence
 
@@ -161,16 +161,16 @@ All sources were accessed **2026-08-03** unless noted. Claims above are limited 
 
 ### Fabrary
 
-- **[FABR-1]** [Fabrary Import tab](https://fabrary.net/decks?tab=import) — public import UI and sign-in requirement.
-- **[FABR-2]** Public client asset loaded by that route on access date, [`index-D1yt-_jf.js`](https://fabrary.net/assets/index-D1yt-_jf.js) — current parser accepted `Name:`, `Hero:`, `Format:`, `Nx Name (pitch)` lists and parsed `cards`, `format`, and `name` URL parameters. The content-hashed URL is evidence of current behavior, not a stable API contract.
+- **[FABR-1]** [Fabrary Import tab](https://fabrary.net/decks?tab=import) - public import UI and sign-in requirement.
+- **[FABR-2]** Public client asset loaded by that route on access date, [`index-D1yt-_jf.js`](https://fabrary.net/assets/index-D1yt-_jf.js) - current parser accepted `Name:`, `Hero:`, `Format:`, `Nx Name (pitch)` lists and parsed `cards`, `format`, and `name` URL parameters. The content-hashed URL is evidence of current behavior, not a stable API contract.
 
 ### Cloudflare
 
-- **[CF-1]** [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) — 100,000 requests/day, 10 ms CPU, 128 MB isolate memory, subrequests, code/asset limits. Page updated 2026-07-28.
-- **[CF-2]** [Workers Static Assets billing and limitations](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) — asset requests free/unlimited and no asset-storage charge. Updated 2026-04-23.
-- **[CF-3]** [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) — 500 builds/month, 20,000 files, 25 MiB/file, Functions count as Workers usage. Updated 2026-07-16.
-- **[CF-4]** [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) — Free availability/SQLite-only rule; 100,000 requests and 13,000 GB-s/day; 20:1 incoming WebSocket billing ratio; outgoing messages free; 5M rows read, 100,000 rows written/day, and 5 GB storage. Updated 2026-06-19.
-- **[CF-5]** [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/) — unlimited objects, 1 GB per Free object (5 GB account), 32 MiB incoming WebSocket message, 1,000 requests/s soft object limit, CPU/storage limits. Updated 2026-06-01.
-- **[CF-6]** [Durable Object WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) — hibernation behavior, thousands of clients per instance, attachments, automatic ping/pong, batching, and deploy disconnects. Updated 2026-06-19.
-- **[CF-7]** [Durable Object alarms](https://developers.cloudflare.com/durable-objects/api/alarms/) — one alarm/object, at-least-once delivery, retry/backoff, scheduling multiple logical events, and storage semantics. Updated 2026-04-21.
-- **[CF-8]** [Durable Object lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/) — hibernation after idle, in-memory reset, storage requirement, eligibility conditions, duration states, and restart/disconnect behavior.
+- **[CF-1]** [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) - 100,000 requests/day, 10 ms CPU, 128 MB isolate memory, subrequests, code/asset limits. Page updated 2026-07-28.
+- **[CF-2]** [Workers Static Assets billing and limitations](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) - asset requests free/unlimited and no asset-storage charge. Updated 2026-04-23.
+- **[CF-3]** [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) - 500 builds/month, 20,000 files, 25 MiB/file, Functions count as Workers usage. Updated 2026-07-16.
+- **[CF-4]** [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) - Free availability/SQLite-only rule; 100,000 requests and 13,000 GB-s/day; 20:1 incoming WebSocket billing ratio; outgoing messages free; 5M rows read, 100,000 rows written/day, and 5 GB storage. Updated 2026-06-19.
+- **[CF-5]** [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/) - unlimited objects, 1 GB per Free object (5 GB account), 32 MiB incoming WebSocket message, 1,000 requests/s soft object limit, CPU/storage limits. Updated 2026-06-01.
+- **[CF-6]** [Durable Object WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) - hibernation behavior, thousands of clients per instance, attachments, automatic ping/pong, batching, and deploy disconnects. Updated 2026-06-19.
+- **[CF-7]** [Durable Object alarms](https://developers.cloudflare.com/durable-objects/api/alarms/) - one alarm/object, at-least-once delivery, retry/backoff, scheduling multiple logical events, and storage semantics. Updated 2026-04-21.
+- **[CF-8]** [Durable Object lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/) - hibernation after idle, in-memory reset, storage requirement, eligibility conditions, duration states, and restart/disconnect behavior.

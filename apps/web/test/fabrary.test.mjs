@@ -6,6 +6,7 @@ import {
   FABRARY_DECK_NAME,
   FABRARY_IMPORT_ORIGIN,
   FABRARY_IMPORT_URL,
+  fabraryDeckName,
   fabraryEntries,
   fabraryImportLink,
   fabraryTextList
@@ -112,6 +113,19 @@ test("a pitchless card carries no colour, because it has none to carry", () => {
 
 test("an empty pool still produces a well-formed but empty list", () => {
   assert.equal(fabraryTextList([]), `Name: ${FABRARY_DECK_NAME}\nFormat: Draft\n\nDeck cards`);
+});
+
+test("the deck's name carries the draft's own date and time, from the caller's clock", () => {
+  assert.equal(fabraryDeckName(new Date(2026, 7, 9, 21, 47)), "Draft Table 2026-08-09 21:47");
+  assert.equal(fabraryDeckName(new Date(2026, 0, 1, 5, 3)), "Draft Table 2026-01-01 05:03",
+    "single digits pad, so the names sort as they happened");
+
+  const entries = fabraryEntries([card("OMN020")], index(identity("OMN020")));
+  const stamped = fabraryDeckName(new Date(2026, 7, 9, 21, 47));
+  const link = new URL(fabraryImportLink(entries, stamped));
+  assert.equal(link.searchParams.get("name"), stamped, "the link's deck name is the stamped one");
+  assert.match(fabraryTextList(entries, stamped), /^Name: Draft Table 2026-08-09 21:47$/mu,
+    "and so is the copyable list's");
 });
 
 test("a card the snapshot does not know keeps its identifier rather than vanishing", () => {

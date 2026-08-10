@@ -1,5 +1,5 @@
 /**
- * Creating a room and addressing its socket — the only HTTP the client ever speaks.
+ * Creating a room and addressing its socket - the only HTTP the client ever speaks.
  *
  * One POST creates a room and returns its code with the one-time host claim; one URL shape
  * addresses the room's socket on the page's own host. Both talk exclusively to the origin the

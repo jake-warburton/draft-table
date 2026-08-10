@@ -364,20 +364,14 @@ const commitPicks = (state: DraftState, picks: readonly ProvisionalPick[]): Draf
     selectedCards.set(pack.atSeatId, pack.cards[index]);
     return Object.freeze({ ...pack, cards: frozenArray([...pack.cards.slice(0, index), ...pack.cards.slice(index + 1)]) });
   }));
-  let committedBySeat = state.seats.map(({ id }) => frozenArray([selectedCards.get(id) as DraftCard]));
-  let totalPicks = state.totalPicks + state.seats.length;
-  let packs = reducedPacks;
-  if (reducedPacks[0].cards.length === 1) {
-    packs = passPacks(reducedPacks, state.seats, state.passDirection);
-    committedBySeat = state.seats.map(({ id }, index) => frozenArray([...committedBySeat[index],
-      (packs.find(({ atSeatId }) => atSeatId === id) as PackInFlight).cards[0]]));
-    totalPicks += state.seats.length;
-    packs = frozenArray(packs.map((pack) => Object.freeze({ ...pack, cards: frozenArray<DraftCard>([]) })));
-  }
+  // A sole remaining card is never banked silently: it passes on and is picked like any other,
+  // so the forced last choice of a pack is a pick every drafter can watch happen.
+  const committedBySeat = state.seats.map(({ id }) => frozenArray([selectedCards.get(id) as DraftCard]));
+  const totalPicks = state.totalPicks + state.seats.length;
   const pools = frozenArray(state.pickedPools.map((pool, index) => Object.freeze({ ...pool,
     cards: frozenArray([...pool.cards, ...committedBySeat[index]]) })));
-  if (packs[0].cards.length > 0) return makeState({ ...state, pick: state.pick + 1,
-    packsInFlight: passPacks(packs, state.seats, state.passDirection), provisionalPicks: frozenArray([]), pickedPools: pools, totalPicks });
+  if (reducedPacks[0].cards.length > 0) return makeState({ ...state, pick: state.pick + 1,
+    packsInFlight: passPacks(reducedPacks, state.seats, state.passDirection), provisionalPicks: frozenArray([]), pickedPools: pools, totalPicks });
   if (state.unopenedRounds.length > 0) {
     const round = nextRound(state.round);
     return makeState({ ...state, round, pick: 1, passDirection: directionForRound(round),

@@ -14,13 +14,24 @@ const clientSources = readdirSync(file("src"))
 const IMAGE_ORIGIN = "https://legendstory-production-s3-public.s3.amazonaws.com";
 const FABRARY_ORIGIN = "https://fabrary.net";
 
-test("the shell states exactly what card material it uses and where images come from", () => {
+// The captain removed the visible about/attribution copy (2026-08-09); the shell must still
+// never claim invented material. Restore a visible attribution line before any public release -
+// the fan-content posture in the product docs expects one.
+test("the shell deals no invented material", () => {
   const html = read("index.html");
-  assert.match(html, /not affiliated with Legend Story Studios/i);
-  assert.match(html, /reviewed Omens set snapshot/i);
-  assert.match(html, /real collation weights/i);
-  assert.match(html, /card images are served by Legend Story Studios/i);
   assert.doesNotMatch(html, /invented fixtures|placeholder/i, "the shell no longer deals invented material");
+});
+
+test("the multiplayer shell removes page chrome above and below the cards", () => {
+  const html = read("index.html");
+  assert.doesNotMatch(html, /class="masthead"|id="about"|Around the table<|Time remaining/,
+    "masthead, visible story heading, timer label, and footer stay out of the card surface");
+  assert.match(html, /<p id="room-status"[^>]*hidden>/,
+    "connection status starts hidden in the sidebar rather than taking space above the cards");
+  assert.match(html, /<p id="room-controls"[^>]*hidden><a id="room-export" class="primary link-button"[^>]*hidden>Export to Fabrary<\/a><button id="room-leave"/,
+    "the room exit lives in the sidebar, with the finished screen's primary export beside it");
+  assert.match(read("styles.css"), /--accent:\s*#4ea1ff/,
+    "the shared primary treatment keeps the requested blue accent");
 });
 
 test("the shell blocks every origin except the one official image host", () => {
@@ -49,21 +60,24 @@ test("the shell keeps labelled regions and one live status region", () => {
   assert.match(html, /aria-label="Cards you have drafted"/);
   assert.match(html, /aria-labelledby="pack-title"/);
   assert.match(html, /aria-labelledby="pool-title"/);
-  for (const id of ["pack", "status", "pool", "pool-grouping", "pool-count", "round", "pick", "restart", "drafting-heading", "review-heading", "review-pack", "continue", "export", "export-link", "export-list", "export-copy", "export-status",
-    "rooms", "room-status", "room-forms", "create-form", "create-password", "create-timers", "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name", "join-password", "join-room",
-    "room-lobby", "room-code", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "play-again"]) {
+  for (const id of ["pack", "status", "pool", "pool-grouping", "pool-count", "review-heading", "review-pack", "export", "export-link", "export-list", "export-copy", "export-status",
+    "rooms", "room-status", "room-forms", "create-form", "create-name", "create-timers", "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name", "join-password", "join-room",
+    "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "pack-section", "pool-section", "room-controls", "room-export", "card-preview", "final-table", "final-seats", "final-note"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.match(html, /<span id="review-heading" hidden>Pack <span id="review-pack">1<\/span> review<\/span>/,
     "the review phase is a real heading, as the accessibility notes require");
 });
 
-test("the Fabrary hand-off is honest about what it cannot do", () => {
+// The captain trimmed the export's explanatory copy (2026-08-09): the button, the list, and
+// the copy control speak for themselves. The DT-7 honesty posture lives on in src/fabrary.ts
+// and its own tests: no network, no promise to sign in or pick a hero.
+test("the Fabrary hand-off is only its actions, and its links leave politely", () => {
   const html = read("index.html");
   assert.match(html, /<section id="export"[^>]*hidden>/, "nothing to export until the draft finishes");
-  assert.match(html, /sign in and choose a hero yourself/i, "the sign-in limit is stated rather than implied");
-  assert.match(html, /never sees your Fabrary account/i);
-  assert.match(html, /If that opens empty, copy this list/i, "the fallback is offered, not hidden");
+  assert.doesNotMatch(html, /sign in and choose a hero|never sees your Fabrary account|If that opens empty/i,
+    "the explanatory paragraphs stay gone");
+  assert.match(html, /<section id="export" aria-label=/, "the trimmed section keeps an accessible name");
   for (const link of html.matchAll(/<a [^>]*href="https:\/\/fabrary\.net[^"]*"[^>]*>/gu)) {
     assert.match(link[0], /rel="noopener noreferrer"/, link[0]);
     assert.match(link[0], /target="_blank"/, link[0]);
@@ -88,8 +102,15 @@ test("the stylesheet keeps visible focus, reduced motion, and a phone layout", (
 
 test("the stylesheet deals the pack five to a row and stacks the pool into piles", () => {
   const css = read("styles.css");
-  assert.match(css, /\.cards\s*{[^}]*grid-template-columns:\s*repeat\(5,\s*1fr\)/,
-    "a fresh fourteen-card pack reads as rows of five, five, and four");
+  assert.match(css, /\.cards\s*{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/,
+    "a fresh fourteen-card pack reads as rows of five that shrink with the window, never past it");
+  assert.match(css, /\.card\s*{[^}]*min-width:\s*0/,
+    "intrinsic card art cannot establish a minimum wider than its grid track");
+  for (const selector of ["#lobby-seats", ".table-board"]) {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    assert.match(css, new RegExp(`${escaped}\\s*\\{[^}]*grid-template-columns:\\s*repeat\\(4,\\s*minmax\\(0,\\s*1fr\\)\\)`),
+      `${selector} uses zero-minimum seat tracks`);
+  }
   assert.match(css, /\.pool-card:not\(:last-child\)\s*{[^}]*aspect-ratio:\s*3760\s*\/\s*526/,
     "every covered card is a clipped strip exactly a tenth of a card tall");
   assert.match(css, /\.pool-card:not\(:last-child\)\s*{[^}]*overflow:\s*hidden/,
@@ -131,9 +152,9 @@ test("images degrade to text rather than leaving a card unreadable", () => {
 
 test("readable client source stays separate from the built artifact", () => {
   assert.ok(clientSources.length >= 3, "the client is split into readable modules");
-  assert.match(read("src/main.ts"), /const render = /);
-  assert.match(read("src/table.ts"), /export const chooseCard = /);
-  assert.match(read("src/cards.ts"), /export const buildPack = /);
+  assert.match(read("src/main.ts"), /initRoomsPage\(/, "the page is rooms, whole");
+  assert.match(read("src/cards.ts"), /export const buildPack = /,
+    "the reviewed collation reference the room server mirrors stays readable here");
   assert.doesNotMatch(read("src/cards.ts"), /PLACEHOLDER/, "the invented catalogue is gone");
   assert.match(read("index.html"), /<!--app-->/, "the build inlines the client at this placeholder");
 });

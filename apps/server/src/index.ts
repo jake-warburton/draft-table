@@ -1,8 +1,9 @@
 /**
- * The Worker's dynamic routes.
+ * The Worker's routes.
  *
- * There are only two: create a room, and open a socket into one. Everything else a browser asks
- * for is a static asset, so this file stays deliberately small. It mints and reads room codes,
+ * Two room-backed dynamic routes create a room and open its socket; the public health heartbeat
+ * is stateless, and everything else a browser asks for is a static asset. This file stays
+ * deliberately small. It mints and reads room codes,
  * turns away traffic a room object should never have to see, and then gets out of the way. Room
  * state, passwords, identity credentials, and every rule of the draft belong to the object.
  *
@@ -194,6 +195,21 @@ const route = async (request: Request, env: RouterEnv): Promise<Response> => {
     const assets = env.ASSETS;
     if (assets === undefined) return refuse(500, "server_error");
     return assets.fetch(request);
+  }
+
+  // The one deliberately public route: an uptime monitor's heartbeat. It reads nothing, says
+  // nothing about any room, and skips the same-origin gate because a monitor has no Origin to
+  // offer. Its earlier deliberate absence was reversed with approval on 2026-08-10.
+  if (path === "/api/health") {
+    if (request.method !== "GET") return refuse(405, "method_not_allowed", { allow: "GET" });
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      }
+    });
   }
 
   // A missing room binding is a broken deployment. There is no separate check for it because the

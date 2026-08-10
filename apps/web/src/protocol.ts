@@ -39,7 +39,7 @@ export const buildCommand = (
 
 /**
  * Reads one server frame strictly: exactly the envelope fields, a version this client speaks,
- * and a payload that is one object. Anything else is null — the caller drops it and may resync.
+ * and a payload that is one object. Anything else is null - the caller drops it and may resync.
  */
 export const readFrame = (data: unknown): ServerFrame | null => {
   if (typeof data !== "string" || data.length === 0) return null;

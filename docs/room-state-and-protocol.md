@@ -12,11 +12,11 @@ One room code maps deterministically to one Durable Object. One object is suffic
 
 ```text
 create → LOBBY
-LOBBY --start(valid 2..8 seats)--> PICKING(pack 1, 14 cards)
-PICKING --deadline/confirmation--> PICKING(next smaller pack)
-PICKING --2-card commit + automatic last card--> REVIEW (after packs 1, 2)
+LOBBY --start(valid 1..8 seats, at least one human)--> PICKING(pack 1, 14 cards)
+PICKING --deadline or untimed readiness--> PICKING(next smaller pack)
+PICKING --final-card commit--> REVIEW (after packs 1, 2)
 REVIEW --60-second deadline--> PICKING(next pack, alternate direction)
-PICKING --pack 3 automatic last card--> COMPLETED
+PICKING --pack 3 final-card commit--> COMPLETED
 COMPLETED --1 hour alarm--> CLOSED/DELETED
 LOBBY --all disconnected for 30 minutes--> CLOSED/DELETED
 PAUSED/WAITING_TIMER_OFF(started) --all disconnected for 24 hours--> CLOSED/DELETED
@@ -27,7 +27,7 @@ any non-closed phase --all participants explicitly leave--> CLOSED/DELETED
 
 ### Start transaction
 
-Validate host, lobby/config version, 1–8 occupied slots, participant cap, known snapshot, and the exact approved visible-recipe ID/checksum. If pending `Randomize at start` is enabled, shuffle occupied participant IDs with the server `seat-order` stream while preserving count. The first prior manual seat move/swap must have disabled that flag unless the host explicitly re-enabled it; `Randomize now` has already atomically persisted its immediate server-owned shuffle and disabled the pending start shuffle. Compact occupied lobby positions into a clockwise ring, generate the 14 visible card instances for all three packs per seat, wrap each in the 16-position physical model, remove both rear markers, persist state/random streams and the first phase deadline when timers are enabled, then publish the first projected snapshot. A timer-off draft begins with no phase deadline. Any failure leaves the room in lobby.
+Validate host, lobby/config version, 1–8 occupied slots including at least one human participant, participant cap, known snapshot, and the exact approved visible-recipe ID/checksum. If pending `Randomize at start` is enabled, shuffle occupied human and bot participant IDs with the server `seat-order` stream while preserving count. The first prior manual seat move/swap must have disabled that flag unless the host explicitly re-enabled it; `Randomize now` has already atomically persisted its immediate server-owned shuffle and disabled the pending start shuffle. Compact occupied lobby positions into a clockwise ring, retaining each bot's participant identity for its bot-controlled draft seat; generate the 14 visible card instances for all three packs per seat, wrap each in the 16-position physical model, remove both rear markers, persist state/random streams and the first phase deadline when timers are enabled, then publish the first projected snapshot. A timer-off draft begins with no phase deadline. Any failure leaves the room in lobby.
 
 ### Pick transaction
 
@@ -35,12 +35,11 @@ Validate host, lobby/config version, 1–8 occupied slots, participant cap, know
 
 When all readiness-eligible humans have queued:
 
-- timers on and remaining time >5 seconds: replace the deadline once with `now + 5s`;
+- timers on and remaining time >5 seconds: replace the deadline once with `now + 5s` and broadcast `deadline_changed` with `accelerated: true`;
 - timers on and <=5 seconds: leave it unchanged;
-- timers off and no confirmation exists: set `now + 5s`;
-- an existing five-second confirmation is never extended/cancelled by replacing a queued card.
+- timers off: except for a sole-card pick already carrying its five-second deadline, commit the round immediately through the same resolution routine used by the deadline alarm.
 
-The readiness set is the non-empty set of connected occupants of draft seats. Empty/disconnected seats do not block and random-fill at commit. If that set is empty, an existing timer-on deadline continues, but timer-off mode starts no confirmation. If every participant is then disconnected, the waiting timer-off draft uses the same 24-hour cleanup period as a paused started draft rather than creating an autonomous loop.
+The readiness set is the non-empty set of connected human occupants of draft seats; bots are already queued. Empty/disconnected seats do not block and random-fill at commit. A disconnect that completes readiness applies the same acceleration or immediate untimed commit. If the readiness set is empty, an existing timer-on deadline continues, but timer-off mode does not advance. If every participant is then disconnected, the waiting timer-off draft uses the same 24-hour cleanup period as a paused started draft rather than creating an autonomous loop.
 
 ### Deadline transaction
 
@@ -51,15 +50,15 @@ The phase `deadlineAt` is optional and distinct from lifecycle cleanup deadlines
 3. If paused, do nothing.
 4. For every draft seat in ring order, commit its valid queue or choose uniformly from its current pack.
 5. Move chosen instances to pools, clear queues, and pass remaining packs left/right.
-6. If one card remains after the pass, assign that sole card automatically in the same atomic transition.
-7. Enter next pick, one-minute review, or completion; schedule exactly the next alarm.
+6. Pass every remaining pack, including a sole remaining card, into the next pick.
+7. Give a sole-card pick a five-second deadline even with timers off; otherwise enter the next pick, one-minute review, or completion and schedule exactly the next alarm.
 8. Persist state and random stream before broadcasting.
 
 Cloudflare alarms are at-least-once and retry, so phase/deadline generations make this idempotent [CF-7]. No transition may award a card twice.
 
 ### Pause/resume
 
-Pause records `frozenRemaining = max(0, deadlineAt - now)` when a phase deadline exists, otherwise records no frozen phase deadline, and increments alarm generation. Queue changes remain legal; no pick/review deadline or confirmation starts while paused. Resume restores `deadlineAt = now + frozenRemaining` only when frozen remaining exists, then applies the all-queued five-second cap. A timer-off phase with no frozen deadline remains deadline-free on resume unless its non-empty connected readiness set is all queued, in which case resume starts five seconds. Only the connected permanent host may pause/resume. If all participants remain disconnected while the started draft is paused, the separate 24-hour abandonment deadline applies.
+Pause records `frozenRemaining = max(0, deadlineAt - now)` when a phase deadline exists, otherwise records no frozen phase deadline, and increments alarm generation. Queue changes remain legal; no pick/review deadline starts while paused. Resume restores `deadlineAt = now + frozenRemaining` only when frozen remaining exists, then applies the timed all-queued five-second cap. A timer-off phase with no frozen deadline remains deadline-free; complete non-empty readiness commits immediately through the ordinary resolution path. Only the connected permanent host may pause/resume. If all participants remain disconnected while the started draft is paused, the separate 24-hour abandonment deadline applies.
 
 ### Seat removal/fill after start
 
@@ -74,7 +73,7 @@ Server schedule for Omens visible pack sizes is exactly [FAB-2]:
 
 ```text
 14/13/12=50s; 11/10=40s; 9/8=30s; 7/6=20s;
-5/4=10s; 3/2=5s; 1=automatic
+5/4=10s; 3/2/1=5s
 ```
 
 Reviews are always 60 seconds. Client animation has no authority. Handshake/snapshot includes `serverNow`, and clients estimate offset using round-trip timing; every deadline delta refreshes it.
@@ -90,7 +89,7 @@ Reviews are always 60 seconds. Client animation has no authority. Handshake/snap
 7. Client reconnect uses bounded exponential backoff, sends last applied `stateVersion`, and receives deltas when safely retained or a fresh projected snapshot.
 8. Explicit `leave` removes a spectator; before start it vacates a lobby slot; after start, a non-host drafter's leave atomically clears that seat's provisional queued pick and makes the seat empty while retaining draft state, before replacement inheritance or fallback resolution.
 9. If every participant explicitly leaves, close/delete immediately.
-10. When the lobby becomes all-disconnected, schedule abandonment for 30 minutes from that transition. When a paused started draft—or a timer-off started draft waiting with no connected drafter—becomes all-disconnected, schedule it for 24 hours. A successful reconnect invalidates that generation; a later return to all-disconnected starts a fresh full grace period. Disconnection otherwise preserves identity/seat.
+10. When the lobby becomes all-disconnected, schedule abandonment for 30 minutes from that transition. When a paused started draft-or a timer-off started draft waiting with no connected drafter-becomes all-disconnected, schedule it for 24 hours. A successful reconnect invalidates that generation; a later return to all-disconnected starts a fresh full grace period. Disconnection otherwise preserves identity/seat.
 
 Cloudflare deployments/runtime shutdowns can disconnect WebSockets, so the client must reconnect and the object must reconstruct from SQLite even though infrastructure-restart durability is not a product promise [CF-6][CF-8].
 
@@ -122,7 +121,8 @@ protocolVersion, stateVersion, type, commandId?, serverNow, payload
 | `hello` | unauthenticated socket | credential?, password?, display name?, last state version |
 | `update_profile` | participant | display name |
 | `update_config` | host, lobby | complete validated room config patch |
-| `move_participant` | host | participant ID + lobby destination, or post-start vacated seat; first manual lobby move/swap disables pending start randomization |
+| `fill_bots` | host, lobby | fill empty seats, up to participant cap, with named non-connecting bot participants |
+| `move_participant` | participant in lobby; host after start | host may move any participant to a legal lobby destination; non-host may move only self to an empty seat, a bot-held seat, or spectators and may not displace a human; bots cannot enter spectators; after start only host may fill a vacated seat; first material lobby move/swap disables pending start randomization |
 | `set_seat_randomization` | host, lobby | `randomize_now` atomically shuffles and disables pending start randomization, or `randomize_at_start` sets it enabled/disabled |
 | `start_draft` | host, lobby | expected config/seat version |
 | `queue_pick` | current seat occupant | phase ID + physical instance ID |
@@ -142,11 +142,11 @@ There is no client command for commit, pass, random choice, deadline, feed text,
 | `snapshot` | projected | full role-safe room view |
 | `ack` | command sender | command ID and resulting version/no-op status |
 | `error` | command sender | stable code, safe message, current version; never secrets |
-| `participants_changed` | public | names, host/seat/spectator, connection status |
+| `participants_changed` | public | names, host/seat/spectator, connection and bot status |
 | `seat_layout_changed` | public | lobby positions or stable started seats; no private cards |
 | `config_changed` | public | safe room options, never password verifier |
 | `phase_changed` | public | pack/pick/review/completion, direction, remaining count |
-| `deadline_changed` | public | kind/start/deadline/duration/paused/urgency data |
+| `deadline_changed` | public | phase/deadline data and whether the existing deadline was accelerated |
 | `queue_status_changed` | public | seat ID + boolean only |
 | `private_pack_pool` | drafter or spectator POV | authorized pack/pool; queued instance only for the owning drafter |
 | `feed_appended` | public | one structured material event |

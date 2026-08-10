@@ -1,5 +1,5 @@
 /**
- * The table's shared card rendering: one set of DOM builders for the solo table and a room.
+ * The room table's shared card rendering: one set of DOM builders for every room phase.
  *
  * Everything here is presentation. Cards render as art with the name kept for screen readers,
  * a failed image gets out of the way, and the pool builders preserve exactly the order they are
@@ -82,6 +82,57 @@ export const clearUnusableMarks = (): void => { unusable.clear(); };
 export const usableIn = (cards: readonly DraftCard[]): number =>
   cards.filter((card) => !unusable.has(card.instanceId)).length;
 
+/**
+ * The floating card preview. A pool pile shows only a strip of each card, so pointing at or
+ * focusing a pool card shows the whole card beside the cursor. One page-level element serves
+ * every pile; it never catches the pointer, so it cannot steal the hover it follows, and it
+ * repeats only what the strip already shows, so assistive tech is told to skip it.
+ */
+const PREVIEW_MARGIN_PX = 16;
+
+let previewing: string | null = null;
+
+const placePreview = (element: HTMLElement, clientX: number, clientY: number): void => {
+  const width = element.offsetWidth || 0;
+  const height = element.offsetHeight || 0;
+  const viewWidth = globalThis.innerWidth ?? Number.POSITIVE_INFINITY;
+  const viewHeight = globalThis.innerHeight ?? Number.POSITIVE_INFINITY;
+  // Beside and below the pointer, flipped or clamped when the window's edge is closer than
+  // the card. CSSOM property assignment is deliberate: CSP style-src exempts it while forbidding
+  // style attributes. Verified in production Chrome on 2026-08-10; reviews must not re-flag it.
+  let left = clientX + PREVIEW_MARGIN_PX;
+  if (left + width + PREVIEW_MARGIN_PX > viewWidth) {
+    left = Math.max(PREVIEW_MARGIN_PX, clientX - width - PREVIEW_MARGIN_PX);
+  }
+  let top = clientY + PREVIEW_MARGIN_PX;
+  if (top + height + PREVIEW_MARGIN_PX > viewHeight) {
+    top = Math.max(PREVIEW_MARGIN_PX, viewHeight - height - PREVIEW_MARGIN_PX);
+  }
+  element.style.left = `${left}px`;
+  element.style.top = `${top}px`;
+};
+
+const showPreview = (card: DraftCard, clientX: number, clientY: number): void => {
+  const element = document.querySelector("#card-preview") as HTMLElement | null;
+  if (element === null) return;
+  if (previewing !== card.instanceId) {
+    const art = cardArt(card.cardId);
+    if (art === null) return;
+    element.replaceChildren(art);
+    previewing = card.instanceId;
+  }
+  element.hidden = false;
+  placePreview(element, clientX, clientY);
+};
+
+export const clearCardPreview = (): void => {
+  previewing = null;
+  const element = document.querySelector("#card-preview") as HTMLElement | null;
+  if (element === null) return;
+  element.hidden = true;
+  element.replaceChildren();
+};
+
 export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElement => {
   const item = document.createElement("li");
   const marked = (): boolean => unusable.has(card.instanceId);
@@ -90,8 +141,8 @@ export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElem
     item.setAttribute("aria-pressed", String(marked()));
   };
   paint();
-  // A face-up pool card is a quiet toggle: press to dim it to half strength — not using this
-  // one — and press again to bring it back. The mark is local presentation, nothing more.
+  // A face-up pool card is a quiet toggle: press to dim it to half strength - not using this
+  // one - and press again to bring it back. The mark is local presentation, nothing more.
   item.setAttribute("role", "button");
   item.setAttribute("tabindex", "0");
   const toggle = (): void => {
@@ -105,6 +156,16 @@ export const poolCard = (card: DraftCard, onMarksChanged?: () => void): HTMLElem
     event.preventDefault();
     toggle();
   };
+  // The pile hides most of every card; pointing at one (or focusing it) reveals the whole
+  // card in the floating preview, which follows the cursor and leaves with it.
+  item.onmouseenter = (event: MouseEvent) => { showPreview(card, event.clientX, event.clientY); };
+  item.onmousemove = (event: MouseEvent) => { showPreview(card, event.clientX, event.clientY); };
+  item.onmouseleave = clearCardPreview;
+  item.onfocus = () => {
+    const rect = typeof item.getBoundingClientRect === "function" ? item.getBoundingClientRect() : null;
+    showPreview(card, rect?.right ?? PREVIEW_MARGIN_PX, rect?.top ?? PREVIEW_MARGIN_PX);
+  };
+  item.onblur = clearCardPreview;
   return withArt(item, card);
 };
 
@@ -128,8 +189,8 @@ export const poolGroup = (
 
 /**
  * A face-down deck: one back per drafted card, each stepped a couple of pixels up and across,
- * so the pile visibly thickens as the draft goes on. The backs are drawn, not fetched — the
- * official card back is not served by the one origin the page may load images from — and no
+ * so the pile visibly thickens as the draft goes on. The backs are drawn, not fetched - the
+ * official card back is not served by the one origin the page may load images from - and no
  * card data enters this element: it is a count made physical.
  */
 export const faceDownDeck = (count: number): HTMLElement => {

@@ -26,14 +26,27 @@ test("the offered groupings are exactly the ones the drafter asked for", () => {
   assert.deepEqual(POOL_GROUPINGS.map(({ label }) => label), ["Set number", "Class", "Colour", "Type"]);
 });
 
-test("grouping by set number keeps one ungrouped run in collector order", () => {
+test("grouping by set number spreads the run across piles without disturbing order", () => {
   const groups = groupPool([card("OMN120"), card("OMN007"), card("OMN045")], "number", index(
     identity("OMN120"), identity("OMN007"), identity("OMN045")
   ));
 
-  assert.equal(groups.length, 1);
-  assert.equal(groups[0].label, "", "a single ungrouped run needs no heading");
-  assert.deepEqual(groups[0].cards.map(({ cardId }) => cardId), ["OMN007", "OMN045", "OMN120"]);
+  assert.ok(groups.length >= 1 && groups.length <= 5, "a small pool fills only the piles it needs");
+  assert.ok(groups.every(({ label }) => label === ""), "the piles need no headings");
+  assert.deepEqual(groups.flatMap(({ cards }) => cards.map(({ cardId }) => cardId)),
+    ["OMN007", "OMN045", "OMN120"],
+    "reading down each pile and on to the next is exactly collector order");
+});
+
+test("a full pool deals into five piles, as evenly as it can, order intact", () => {
+  const ids = Array.from({ length: 42 }, (unused, position) => `OMN${String(position + 1).padStart(3, "0")}`);
+  const groups = groupPool(ids.map((id) => card(id)), "number", index(...ids.map((id) => identity(id))));
+
+  assert.equal(groups.length, 5, "the run spreads across the page instead of towering down it");
+  assert.deepEqual(groups.map(({ cards }) => cards.length), [9, 9, 8, 8, 8],
+    "forty-two cards deal out as evenly as five piles allow");
+  assert.deepEqual(groups.flatMap(({ cards }) => cards.map(({ cardId }) => cardId)), ids,
+    "nothing dropped, duplicated, or moved out of collector order");
 });
 
 test("set numbers order numerically rather than as text", () => {
@@ -41,7 +54,8 @@ test("set numbers order numerically rather than as text", () => {
     identity("OMN100"), identity("OMN9"), identity("OMN20")
   ));
 
-  assert.deepEqual(groups[0].cards.map(({ cardId }) => cardId), ["OMN9", "OMN20", "OMN100"]);
+  assert.deepEqual(groups.flatMap(({ cards }) => cards.map(({ cardId }) => cardId)),
+    ["OMN9", "OMN20", "OMN100"]);
 });
 
 test("grouping by class uses the reviewed order and names the class-less bucket honestly", () => {

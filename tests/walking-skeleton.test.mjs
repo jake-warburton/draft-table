@@ -12,21 +12,20 @@ const runSizeReport = () =>
     encoding: "utf8"
   });
 
-test("the browser shell permanently identifies Draft Table as unofficial and non-affiliated", () => {
+test("the browser shell keeps the deliberately removed page chrome out of the card surface", () => {
   const html = readFileSync(fromRoot("apps/web/index.html"), "utf8");
 
-  assert.match(html, /unofficial/i);
-  assert.match(html, /not affiliated with Legend Story Studios/i);
+  assert.doesNotMatch(html, /class="masthead"|id="about"/);
+  assert.doesNotMatch(html, /not affiliated with Legend Story Studios/i);
+  assert.match(html, /<p id="room-status"[^>]*hidden>/);
+  assert.match(html, /<p id="room-controls"[^>]*hidden><a id="room-export"[^>]*hidden>Export to Fabrary<\/a><button id="room-leave"/);
 });
 
-test("the browser shell identifies a real bot draft dealt from the reviewed snapshot", () => {
+test("the browser shell exposes room and bot-draft controls without placeholder material", () => {
   const html = readFileSync(fromRoot("apps/web/index.html"), "utf8");
 
   assert.match(html, /<title>Draft Table<\/title>/);
-  assert.match(html, /<h1 class="wordmark">Draft Table<\/h1>/);
-  assert.match(html, /three-round booster draft[\s\S]*against bots/i);
-  assert.match(html, /reviewed Omens set snapshot/i);
-  assert.match(html, /card images are served by Legend Story Studios/i);
+  assert.match(html, /<button id="lobby-bots"[^>]*>Fill empty seats with bots<\/button>/);
   assert.match(html, /<main[^>]*>/);
   assert.doesNotMatch(html, /hello world/i);
   assert.doesNotMatch(html, /invented fixtures|placeholder/i);
@@ -38,7 +37,7 @@ test("the bundle-size report measures completed built output rather than source 
   t.after(() => rmSync(dist, { recursive: true, force: true }));
 
   execFileSync("npm", ["run", "build"], { cwd: root, stdio: "pipe" });
-  const sourceBytes = ["index.html", "styles.css", "src/main.ts", "src/table.ts", "src/cards.ts"]
+  const sourceBytes = ["index.html", "styles.css", "src/main.ts", "src/room-page.ts", "src/cards.ts"]
     .map((name) => statSync(fromRoot(`apps/web/${name}`)).size)
     .reduce((total, bytes) => total + bytes, 0);
   const builtBytes = ["index.html", "styles.css"]

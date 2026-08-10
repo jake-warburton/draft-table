@@ -33,7 +33,7 @@ The approved npm-workspaces TypeScript scaffold now establishes these boundaries
 - `packages/contracts`: protocol/domain view contracts and boundary validation.
 - `packages/set-omens`: Omens-specific build-time source verification, strict recipe parsing, aggregate validation, reconciliation, capability-bound 14-position pack construction, and reviewed versioned snapshots. Its build-time importer composes the engine primitives with opaque capabilities into complete finite-batch pack construction. Its normal root is runtime-safe. The explicit build-time `@draft-table/set-omens/schema-validation` subpath exposes source validation, reconciliation, and collation-plan tooling only; complete pack construction and card presentation remain package-internal build-time modules pending a reviewed supported export. The separate runtime-safe `@draft-table/set-omens/snapshot` subpath exposes the reviewed versioned set snapshot: identities, weighted pools, and weighted 14-position layouts, generated from the four pinned sources at build time, committed, and validated at load. It carries no evidence byte and loads no schema-validation dependency. It does carry each identity's exact official Card Vault image URL, pinned by `OMENS_SNAPSHOT_IMAGE_ORIGIN` to Legend Story Studios' own public host; no image byte is copied here and nothing in the package fetches one. Presentation remains source-attributed and build-time-only.
 - `packages/draft`: dependency-free pure immutable/serializable draft transition state machine; adapter authority, timing, and entropy remain outside it.
-- `apps/web`: readable static fixture-only playable shell, pending engine/set-omens integration.
+- `apps/web`: dependency-free browser client for same-origin rooms; it consumes the reviewed set snapshot and renders role-projected room state while the room server alone composes draft/engine transitions and owns the simulation. Practicing alone means hosting a room and filling seats with bots.
 - `apps/server`: thin Worker router and Durable Object adapter.
 
 The [README](../README.md) owns the current implementation scope. Keep the server plain rather than adding a general web framework. Select a small client rendering approach only after a bundle/accessibility spike; do not let a framework enter engine/contracts.
@@ -46,7 +46,7 @@ The [README](../README.md) owns the current implementation scope. Keep the serve
 - SQLite snapshot storage reconstructs after hibernation/deploy disconnects.
 - One alarm wakes the object for the next pick/review/expiry. Alarms are at-least-once, so the state machine is idempotent [CF-7].
 
-Never use `setInterval` for countdowns. Clients animate from an absolute server deadline; one alarm performs the authoritative transition. Standard timers/outbound sockets prevent hibernation, while an idle object using hibernation APIs can sleep after roughly 10 seconds [CF-6][CF-8].
+Clients derive countdown display updates from an absolute server deadline; interval cadence never determines the remaining time or performs a transition. Audible final-five-second cues are scheduled directly on the browser audio clock when that deadline is learned, not from JavaScript timers. One Durable Object alarm performs the authoritative transition. Standard server-side timers/outbound sockets prevent hibernation, while an idle object using hibernation APIs can sleep after roughly 10 seconds [CF-6][CF-8].
 
 ## Current relevant Free limits
 
@@ -82,16 +82,16 @@ A room has 336 visible physical card instances (`8 × 3 × 14`) at maximum, plus
 - protocol command: **under 16 KiB**;
 - one SQLite row safely below the 2 MB row/value limit [CF-5].
 
-At 100 KiB, even 10,000 undeleted rooms would approach 1 GB, so cleanup—not per-room size—is the storage risk. Completed deletion after one hour and explicit-all-left deletion are mandatory. All-disconnected lobbies delete after 30 minutes; all-disconnected paused started drafts and all-disconnected timer-off started drafts waiting with no connected drafter delete after 24 hours. Successful reconnect resets the applicable grace period.
+At 100 KiB, even 10,000 undeleted rooms would approach 1 GB, so cleanup-not per-room size-is the storage risk. Completed deletion after one hour and explicit-all-left deletion are mandatory. All-disconnected lobbies delete after 30 minutes; all-disconnected paused started drafts and all-disconnected timer-off started drafts waiting with no connected drafter delete after 24 hours. Successful reconnect resets the applicable grace period.
 
 ### Request estimate for one full eight-seat draft
 
 Baseline user activity:
 
 - up to 16 initial WebSocket connections;
-- 13 decisions per pack × 3 × 8 = **312** incoming queue messages (last card automatic);
-- 312 / 20 = about **16 billed WebSocket message requests**;
-- 39 pick alarms + 2 review alarms + 1 expiry alarm = **42 alarm requests**;
+- 14 decisions per pack × 3 × 8 = **336** incoming queue messages;
+- 336 / 20 = about **17 billed WebSocket message requests**;
+- 42 pick alarms + 2 review alarms + 1 expiry alarm = **45 alarm requests**;
 - create/start/config/reconnect overhead.
 
 A clean room is therefore roughly **75–100 DO request units** plus 16–40 Worker dynamic requests. Outgoing broadcasts do not add DO request charges [CF-4]. The 100,000-request daily limits would allow roughly 1,000 such rooms/day on requests alone; this is not the binding estimate.
@@ -121,9 +121,9 @@ Hibernation-eligible objects do not accrue duration even before eviction; incomi
 
 Minimal dynamic routes:
 
-- `POST /api/rooms` — create code and initialize one room.
-- `GET /api/rooms/:code/socket` with `Upgrade: websocket` — validate shape/rate limits, route to object; password is not in the WebSocket upgrade URL.
-- optional `GET /api/health` — static/simple version response only if operationally useful.
+- `POST /api/rooms` - create code and initialize one room.
+- `GET /api/rooms/:code/socket` with `Upgrade: websocket` - validate shape/rate limits, route to object; password is not in the WebSocket upgrade URL.
+- `GET /api/health` - the stateless uptime heartbeat, deliberately public and origin-exempt (approved 2026-08-10); it reads nothing and never wakes a room object.
 
 Everything else is a static asset/SPA fallback. Reject oversized/malformed requests before Durable Object routing so invalid traffic does not consume both Worker and DO requests [CF-6].
 
