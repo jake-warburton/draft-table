@@ -4,8 +4,8 @@
  * A bot drafts toward a legal, coherent deck rather than at random. It commits to a hero class the
  * first time it takes a class card, and from then on it keeps to cards that are legal in that deck
  * - its own class, generic cards, and this set's Lightning talent - settling for an off-class card
- * only when the pack offers nothing legal. It fills each armour slot at most once, and it reaches
- * for a piece of equipment it can legally wear whenever that slot is still empty.
+ * only when the pack offers nothing legal. It fills each armour slot at most once unless a pack
+ * forces a duplicate, and it reaches for equipment it can legally wear whenever that slot is empty.
  *
  * The draft engine knows nothing of classes or slots; that meaning lives in the set snapshot. So
  * the policy is built here, over the snapshot, and handed to the engine as a plain choice function
@@ -85,9 +85,10 @@ export const createDraftBotPolicy = (
       if (slot !== null) filled.add(slot);
     }
 
-    // The one hard rule: never a second piece of the same armour slot. Everything below is a
-    // preference. Were a pack somehow nothing but slots already filled, the bot must still pick,
-    // so an empty result falls back to the whole pack rather than refusing.
+    // The one hard rule for every real choice: never a second piece of the same armour slot.
+    // Everything below is a preference. If the pack contains only equipment for filled slots,
+    // this filter is empty and the engine still requires a pick, so the slot rule yields to the
+    // whole-pack fallback exactly as the class rules yield to a forced off-class pick.
     const candidates = context.cards.filter((card) => {
       const slot = traitsFor(card).slot;
       return slot === null || !filled.has(slot);

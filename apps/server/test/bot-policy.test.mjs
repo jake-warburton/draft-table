@@ -68,11 +68,13 @@ test("a committed bot leaves off-class equipment as its absolute last resort", (
     "a pack containing only off-class equipment still requires a forced pick");
 });
 
-test("a bot never takes a second piece of the same armour slot", () => {
+test("a bot refuses a duplicate armour slot unless the pack forces it", () => {
   assert.equal(pick(["GEN_HEAD", "WIZ_B"], ["WIZ_A", "GEN_HEAD"]), "WIZ_B",
     "the head slot is already filled, so a second head is passed over for a legal card");
   assert.equal(pick(["RUNE_HEAD", "WIZ_ARMS"], ["WIZ_A", "GEN_HEAD"]), "WIZ_ARMS",
     "the arms slot is still open, so it takes the legal arms rather than a second head");
+  assert.equal(pick(["RUNE_HEAD"], ["WIZ_A", "GEN_HEAD"]), "RUNE_HEAD",
+    "a pack containing only a filled-slot piece still requires a forced pick");
 });
 
 test("filling a slot with an off-class talent head is legal, and blocks a later head", () => {

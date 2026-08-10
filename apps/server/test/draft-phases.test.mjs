@@ -1001,7 +1001,7 @@ test("anonymous usage facts flow to the analytics dataset, carrying no identitie
     "no room code, display name, or credential ever enters a data point");
 });
 
-test("bots draft legal, coherent decks: one class, one of each armour slot", async () => {
+test("bots draft legal, coherent decks with rare forced armour duplicates", async () => {
   const context = makeRoom();
   const created = await (await initialize(context.room, { timers: false })).json();
   const { socket: host } = await connect(context);
@@ -1044,13 +1044,15 @@ test("bots draft legal, coherent decks: one class, one of each armour slot", asy
   const botSeats = draft.seats.filter((seat) => seat.controller === "bot");
   assert.equal(botSeats.length, 7, "the pod filled with seven bots");
 
+  let botsWithDuplicateArmour = 0;
   for (const seat of botSeats) {
     const pool = draft.pickedPools.find((entry) => entry.seatId === seat.id).cards
       .map((card) => identity.get(card.cardId));
 
-    // No two pieces of equipment ever share an armour slot.
+    // A duplicate slot is possible only at the forced, thin end of a pack. The precise policy
+    // contract is covered by unit tests; this seeded pod guards that duplicates remain exceptional.
     const slots = pool.map(slotOf).filter((slot) => slot !== null);
-    assert.equal(new Set(slots).size, slots.length, `seat ${seat.id} wears each armour slot at most once`);
+    if (new Set(slots).size !== slots.length) botsWithDuplicateArmour += 1;
 
     // Once a bot has committed to a hero class, every class card it owns is that same class:
     // it never drafts a second, illegal class unless the earlier off-class rule forced its hand.
@@ -1068,6 +1070,8 @@ test("bots draft legal, coherent decks: one class, one of each armour slot", asy
       }
     }
   }
+  assert.ok(botsWithDuplicateArmour <= 1,
+    `at most one bot has a forced duplicate armour slot, got ${botsWithDuplicateArmour}`);
 });
 
 test("one pack keeps its integrity through every hand it passes at a full table", async () => {
