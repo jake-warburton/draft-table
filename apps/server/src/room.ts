@@ -1402,7 +1402,6 @@ export class RoomObject {
         seat
       };
       participants = [...room.participants, self];
-      this.record("participant_joined", [seat === null ? 0 : 1]);
     }
 
     // A returning drafter's seat hears they are back; the ring itself never changes.
@@ -1442,6 +1441,7 @@ export class RoomObject {
       abandonAt: null
     };
     await this.storage.put("room", updated);
+    if (returning === undefined) this.record("participant_joined", [self.seat === null ? 0 : 1]);
     // In the lobby, the standing appointment becomes the liveness sweep. A started room keeps
     // whatever deadline it already booked unless reconnect readiness shortens it.
     if (updated.phase === "lobby") {

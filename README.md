@@ -256,10 +256,11 @@ A live room turns its code into an invite link: the page's own address with `?jo
 
 ## Room routes
 
-`apps/server` is the Cloudflare Worker. It has exactly two dynamic routes, and everything else a browser asks for is a static asset:
+`apps/server` is the Cloudflare Worker. It has two room-backed dynamic routes plus one public health route, and everything else a browser asks for is a static asset:
 
 - `POST /api/rooms` - mint a code and initialize one room under it.
 - `GET /api/rooms/<code>/socket` with `Upgrade: websocket` - open a socket into that room.
+- `GET /api/health` - answer a stateless uptime heartbeat without waking a room.
 
 The router is deliberately thin. It mints and reads codes and then gets out of the way: room state, passwords, identity credentials, and every rule of the draft belong to the room object rather than to the Worker.
 

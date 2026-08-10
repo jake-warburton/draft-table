@@ -888,6 +888,27 @@ test("twenty-four dealt packs are globally unique and a full draft accounts for 
   assert.equal(new Set(picked).size, 24 * PACK_SIZE, "every dealt card ends in exactly one pool");
 });
 
+test("a fresh join is counted only after its snapshot commits", async () => {
+  const points = [];
+  const context = makeRoom(CREATED_AT, {
+    USAGE: { writeDataPoint: (point) => points.push(point) }
+  });
+  const created = await (await initialize(context.room, {})).json();
+  const { socket } = await connect(context);
+  const put = context.storage.put;
+  context.storage.put = async () => { throw new Error("write refused"); };
+
+  await assert.rejects(
+    context.room.webSocketMessage(socket, envelope("hello", { hostClaim: created.hostClaim })),
+    /write refused/u
+  );
+  assert.deepEqual(points.map((point) => point.blobs[0]), ["room_created"]);
+
+  context.storage.put = put;
+  await context.room.webSocketMessage(socket, envelope("hello", { hostClaim: created.hostClaim }));
+  assert.deepEqual(points.map((point) => point.blobs[0]), ["room_created", "participant_joined"]);
+});
+
 test("anonymous usage facts flow to the analytics dataset, carrying no identities", async () => {
   const points = [];
   const env = { USAGE: { writeDataPoint: (point) => points.push(point) } };
