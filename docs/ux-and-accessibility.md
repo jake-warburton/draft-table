@@ -36,7 +36,7 @@ The start area states occupied drafter count and blockers. Pending start-time ra
 
 ### 3. Draft pick
 
-The multiplayer table gives the cards maximum space: masthead/footer chrome, the table heading, and the ordinary round/pick heading are absent. Connection status and the leave action live in the sidebar; the pick status remains available to assistive technology without occupying visible space. The review title remains visible. Solo mode retains its heading because it has no server-clock caption.
+The room table gives the cards maximum space: masthead/footer chrome, the table heading, and the ordinary round/pick heading are absent. Connection status and the leave action live in the sidebar; the pick status remains available to assistive technology without occupying visible space. The review title remains visible. Practicing alone uses this same room table after the host fills seats with bots.
 
 The sidebar carries the live pack/pick/queued caption, optional countdown, seat strip, connection state, leave action, and bounded status feed. The main column carries the current pack and own pool (or explicit hidden message).
 

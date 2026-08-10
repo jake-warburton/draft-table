@@ -964,6 +964,7 @@ h2 {
   }
 
   #lobby-seats,
+  #final-seats,
   .table-board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

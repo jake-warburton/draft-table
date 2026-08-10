@@ -1,5 +1,5 @@
 /**
- * The table's shared card rendering: one set of DOM builders for the solo table and a room.
+ * The room table's shared card rendering: one set of DOM builders for every room phase.
  *
  * Everything here is presentation. Cards render as art with the name kept for screen readers,
  * a failed image gets out of the way, and the pool builders preserve exactly the order they are

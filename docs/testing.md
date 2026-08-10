@@ -75,7 +75,7 @@ Additional future test layers (tool choice finalized when each layer is introduc
 - Complete-pack tests cover all 14 source-order positions, finite caller batches/retries/accounting, immutable continuations/history, and the accepted normal-plus-Rainbow-Foil overlap witness; PR 66 captain acceptance is the private evidence authority.
 - Card-presentation tests cover capability ownership, source attribution, unresolved `null` fields, and public-evidence command boundaries without runtime fetches.
 - Draft-runtime tests cover provisional barriers, same-card idempotency, vacancy/disconnect ordering, sole-card passing and fourteenth-pick commits, unbiased timeout fallback with zero entropy on invalid fallback input, L/R/L passing, deterministic bots, serialization, and package isolation.
-- Web-shell tests cover real-card solo and room play, native buttons, live status/focus, room-password restore, reduced motion, responsive layout, deterministic inline build, and cleanup. Sound contracts use a fake audio context to verify gesture-time unlock, synthesized cue envelopes, audio-clock countdown scheduling/cancellation, the higher final tick, and silent fallback without any timer or network dependency.
+- Web-shell tests cover room-driven real-card play, including a review harness backed by real snapshot identities, native buttons, live status/focus, room-password restore, reduced motion, responsive layout, deterministic inline build, and cleanup. Sound contracts use a fake audio context to verify gesture-time unlock, synthesized cue envelopes, audio-clock countdown scheduling/cancellation, the higher final tick, and silent fallback without any timer or network dependency.
 
 ## Durable Object / Worker integration matrix
 

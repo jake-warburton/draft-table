@@ -2,8 +2,8 @@ import { initRoomsPage } from "./room-page.ts";
 
 /**
  * The page is rooms, whole: create one or join one at the door, draft in it, and take the
- * results to Fabrary. Practicing alone is hosting a room and filling the seats with bots
- * (decided 2026-08-10), so no solo table lives here any more.
+ * results to Fabrary. Practicing alone is hosting a room and filling the seats with bots;
+ * all draft transitions remain server-authoritative.
  */
 
 const element = (selector: string): HTMLElement => {

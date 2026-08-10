@@ -2,9 +2,9 @@
  * The page's room mode: forms in front, one connection behind, the same table throughout.
  *
  * Create or join hands the page to a RoomClient; every server frame folds into one plain state
- * object and one render pass drives the same pack, pool, status, and export regions the solo
- * table uses. The solo table stands down while a room is live and comes back when it ends.
- * Entropy, storage, sockets, and clocks are the browser's own; this module only wires them.
+ * object and one render pass drives the pack, pool, status, and export regions. The server alone
+ * drafts; this module renders its room projection and returns to the forms-only door on exit.
+ * Storage, sockets, and clocks are the browser's own; this module only wires them.
  */
 
 import { createRoomCode } from "@draft-table/contracts";
