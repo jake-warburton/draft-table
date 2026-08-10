@@ -60,9 +60,9 @@ test("the shell keeps labelled regions and one live status region", () => {
   assert.match(html, /aria-label="Cards you have drafted"/);
   assert.match(html, /aria-labelledby="pack-title"/);
   assert.match(html, /aria-labelledby="pool-title"/);
-  for (const id of ["pack", "status", "pool", "pool-grouping", "pool-count", "round", "pick", "restart", "drafting-heading", "review-heading", "review-pack", "continue", "export", "export-link", "export-list", "export-copy", "export-status",
+  for (const id of ["pack", "status", "pool", "pool-grouping", "pool-count", "review-heading", "review-pack", "export", "export-link", "export-list", "export-copy", "export-status",
     "rooms", "room-status", "room-forms", "create-form", "create-name", "create-timers", "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name", "join-password", "join-room",
-    "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "room-export", "play-again", "card-preview"]) {
+    "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators", "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar", "deadline-seconds", "pack-section", "pool-section", "room-controls", "room-export", "card-preview"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.match(html, /<span id="review-heading" hidden>Pack <span id="review-pack">1<\/span> review<\/span>/,
@@ -152,9 +152,9 @@ test("images degrade to text rather than leaving a card unreadable", () => {
 
 test("readable client source stays separate from the built artifact", () => {
   assert.ok(clientSources.length >= 3, "the client is split into readable modules");
-  assert.match(read("src/main.ts"), /const render = /);
-  assert.match(read("src/table.ts"), /export const chooseCard = /);
-  assert.match(read("src/cards.ts"), /export const buildPack = /);
+  assert.match(read("src/main.ts"), /initRoomsPage\(/, "the page is rooms, whole");
+  assert.match(read("src/cards.ts"), /export const buildPack = /,
+    "the reviewed collation reference the room server mirrors stays readable here");
   assert.doesNotMatch(read("src/cards.ts"), /PLACEHOLDER/, "the invented catalogue is gone");
   assert.match(read("index.html"), /<!--app-->/, "the build inlines the client at this placeholder");
 });

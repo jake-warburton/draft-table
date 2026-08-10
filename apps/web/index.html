@@ -45,17 +45,15 @@
         </div>
       </section>
 
-      <section id="pack-section" aria-labelledby="pack-title">
+      <section id="pack-section" aria-labelledby="pack-title" hidden>
         <h2 id="pack-title">
-          <span id="drafting-heading">Round <span id="round">1</span>, pick <span id="pick">1</span></span>
           <span id="review-heading" hidden>Pack <span id="review-pack">1</span> review</span>
         </h2>
-        <p id="status" role="status" aria-live="polite">Dealing the first pack.</p>
+        <p id="status" role="status" aria-live="polite"></p>
         <div id="pack" class="cards" aria-label="Cards in the current pack"></div>
-        <button id="continue" type="button" hidden class="primary">Continue to pack 2</button>
       </section>
 
-      <section id="pool-section" aria-labelledby="pool-title">
+      <section id="pool-section" aria-labelledby="pool-title" hidden>
         <h2 id="pool-title">Your pool <span class="count">(<span id="pool-count">0</span>)</span></h2>
         <div id="pool-grouping" class="grouping-controls" role="group" aria-label="Group your pool by"></div>
         <div id="pool" role="group" aria-label="Cards you have drafted"></div>
@@ -68,12 +66,6 @@
           <button id="export-copy" type="button">Copy list</button>
           <span id="export-status" role="status" aria-live="polite"></span>
         </p>
-        <p><button id="play-again" type="button" hidden class="primary">Deal a new draft</button></p>
-      </section>
-
-      <section id="solo-table" aria-labelledby="table-title" class="solo-card">
-        <h2 id="table-title">Practice on your own</h2>
-        <button id="restart" type="button">Deal a new draft</button>
       </section>
 
       </div>

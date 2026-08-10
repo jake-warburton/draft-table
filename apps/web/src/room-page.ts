@@ -106,8 +106,6 @@ const LOBBY_SEAT_COUNT = 8;
 
 export interface RoomPageRegions {
   element(selector: string): HTMLElement;
-  /** The solo table stands down while a room is live. */
-  setSoloActive(active: boolean): void;
 }
 
 export const initRoomsPage = (regions: RoomPageRegions): void => {
@@ -148,12 +146,8 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const poolSection = el("#pool-section");
   const packRegion = el("#pack");
   const statusRegion = el("#status");
-  const draftingHeading = el("#drafting-heading");
   const reviewHeading = el("#review-heading");
   const reviewPack = el("#review-pack");
-  const continueControl = el("#continue");
-  const roundNumber = el("#round");
-  const pickNumber = el("#pick");
   const poolRegion = el("#pool");
   const poolGroupingRegion = el("#pool-grouping");
   const poolCount = el("#pool-count");
@@ -408,15 +402,11 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     const review = state.phase === "review";
     const complete = state.phase === "complete";
     const spectating = self()?.seat === null;
-    roundNumber.textContent = String(state.round);
-    pickNumber.textContent = String(state.pick);
     // While picking, the table speaks through the clock bar alone; the one heading that earns
     // its place is the review title between packs.
     packTitle.hidden = !review;
-    draftingHeading.hidden = true;
     reviewHeading.hidden = !review;
     reviewPack.textContent = String(Math.max(1, state.round - 1));
-    continueControl.hidden = true;
     const queuedNote = state.view?.queued === null ? "Choose a card." : "Queued. You may still change it.";
     // The status line stays for screen readers but no longer takes the room's space.
     statusRegion.className = "visually-hidden";
@@ -583,7 +573,6 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     // Each phase is its own screen: the lobby lives in the rooms section, the draft owns the
     // table, and completion is the results page - pool and hand-off, no pack, no forms.
     roomsSection.hidden = !inLobby;
-    regions.setSoloActive(false);
     packSection.hidden = inLobby || complete;
     poolSection.hidden = inLobby;
     if (inLobby) {
@@ -725,11 +714,12 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     // The sidebar's swap belongs to a finished room; the door gets its ordinary controls back.
     sideExportControl.hidden = true;
     leaveControl.hidden = false;
-    packSection.hidden = false;
-    poolSection.hidden = false;
-    // The solo table gets its heading and visible status line back.
-    packTitle.hidden = false;
-    draftingHeading.hidden = false;
+    // The door shows the forms and nothing of the table that was.
+    packSection.hidden = true;
+    poolSection.hidden = true;
+    exportRegion.hidden = true;
+    packRegion.replaceChildren();
+    poolRegion.replaceChildren();
     reviewHeading.hidden = true;
     statusRegion.className = "";
     client?.stop("done");
@@ -744,7 +734,6 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
     feedList.replaceChildren();
     deadlineRegion.hidden = true;
     roomStatus.textContent = message;
-    regions.setSoloActive(true);
   };
 
   const onStatus = (status: DriverStatus): void => {

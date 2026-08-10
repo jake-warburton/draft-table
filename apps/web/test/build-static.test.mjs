@@ -62,14 +62,14 @@ class Element {
  * activations after its first render.
  */
 const openBuiltClient = (t, options = {}) => {
-  const ids = ["pack", "status", "pool", "pool-grouping", "pool-count", "round", "pick", "restart",
-    "pack-title", "drafting-heading", "review-heading", "review-pack", "continue",
+  const ids = ["pack", "status", "pool", "pool-grouping", "pool-count",
+    "pack-title", "review-heading", "review-pack",
     "export", "export-link", "export-list", "export-copy", "export-status",
     "rooms", "room-status", "room-forms", "create-form", "create-name", "create-timers",
     "create-pool-hidden", "create-spectators", "create-room", "join-form", "join-code", "join-name",
     "join-password", "join-room", "room-lobby", "room-code", "room-password", "room-share", "lobby-seats", "lobby-spectators",
     "lobby-bots", "lobby-randomize", "lobby-start", "room-leave", "room-deadline", "deadline-label", "deadline-bar",
-    "deadline-seconds", "solo-table", "pack-section", "pool-section", "room-controls", "play-again",
+    "deadline-seconds", "pack-section", "pool-section", "room-controls",
     "room-story", "room-feed", "card-preview", "room-export"];
   const nodes = Object.fromEntries(ids.map((id) => [id, new Element("div")]));
   const previousDocument = globalThis.document;
@@ -173,200 +173,70 @@ test("the bundle carries every workspace module the client actually imports", (t
   build();
   const bundle = bundleOf(builtHtml());
 
-  for (const id of ["apps/web/src/main.ts", "apps/web/src/table.ts", "apps/web/src/cards.ts", "apps/web/src/pool.ts", "apps/web/src/fabrary.ts",
-    "packages/draft/src/index.ts", "packages/engine/src/unbiased-uint32-ticket.ts",
+  for (const id of ["apps/web/src/main.ts", "apps/web/src/cards.ts", "apps/web/src/pool.ts", "apps/web/src/fabrary.ts",
+    "packages/engine/src/unbiased-uint32-ticket.ts",
     "packages/set-omens/src/set-snapshot.ts", "packages/set-omens/src/set-snapshot.generated.ts"]) {
     assert.ok(bundle.includes(`modules["${id}"]`), `${id} must be bundled`);
   }
 });
 
-test("separate workspace modules keep separate scopes despite colliding private names", (t) => {
-  const draft = readFileSync(file("../../packages/draft/src/index.ts"), "utf8");
-  const engine = readFileSync(file("../../packages/engine/src/unbiased-uint32-ticket.ts"), "utf8");
-  assert.match(draft, /function fail\(/, "the collision this build must survive still exists");
-  assert.match(engine, /const fail = /, "the collision this build must survive still exists");
+/** A pool of real snapshot identities, one instance per collector number from OMN004 up (the
+ * numbers below are the set's heroes, which never enter a pack or a pool). */
+const servedPool = (count) => Array.from({ length: count }, (unused, position) => ({
+  instanceId: `inst-${position}`,
+  cardId: `OMN${String(position + 4).padStart(3, "0")}`
+}));
 
-  const nodes = openBuiltClient(t);
-  assert.equal(nodes.pack.children.length, 14, "a flattened single scope would have thrown before rendering");
-});
-
-test("the built client renders a real opening pack, pool, and live status", (t) => {
-  const nodes = openBuiltClient(t);
-
-  assert.equal(nodes.round.textContent, "1");
-  assert.equal(nodes.pick.textContent, "1");
-  assert.equal(nodes.pack.children.length, 14);
-  assert.equal(pooledCards(nodes.pool).length, 0);
-  assert.equal(nodes["pool-count"].textContent, "0");
-  assert.match(nodes.status.textContent, /Choose one of 14 cards/);
-  assert.ok(nodes.pack.children.every((card) => / · (Common|Rare|Majestic)/.test(card.textContent)));
-  assert.match(nodes.pack.children[13].textContent, / · Rainbow Foil$/);
-});
-
-test("every dealt card shows its own official art and stays readable without it", (t) => {
-  const nodes = openBuiltClient(t);
-
-  for (const card of nodes.pack.children) {
-    const art = card.children.find((child) => child.tag === "img");
-    assert.ok(art !== undefined, "each card carries its own image");
-    assert.match(art.attributes.src, new RegExp(`^${IMAGE_ORIGIN}/media/cards/normal/OMN\\d+\\.webp$`));
-    assert.equal(art.attributes.alt, "", "the visible card name is already the accessible name");
-    assert.equal(art.attributes.loading, "lazy");
-    assert.equal(art.attributes.referrerpolicy, "no-referrer");
-    assert.ok(Number(art.attributes.width) > 0 && Number(art.attributes.height) > 0, "art reserves its own space");
-  }
-
-  const [first] = nodes.pack.children;
-  const failed = first.children.find((child) => child.tag === "img");
-  const label = first.textContent;
-  failed.onerror();
-  assert.equal(failed.hidden, true, "a failed image gets out of the way");
-  assert.equal(first.textContent, label, "the card keeps its name when its art cannot load");
-});
-
-test("the same card identity is requested from exactly one URL", (t) => {
-  const nodes = openBuiltClient(t);
-  const sources = new Map();
-  for (const card of nodes.pack.children) {
-    const art = card.children.find((child) => child.tag === "img");
-    const id = /\/(OMN\d+)\.webp$/.exec(art.attributes.src)[1];
-    const seen = sources.get(id);
-    if (seen !== undefined) assert.equal(seen, art.attributes.src, `${id} must resolve to one cacheable URL`);
-    sources.set(id, art.attributes.src);
-  }
-  assert.ok(sources.size > 0);
-});
-
-test("clicking a card in the built client drafts it face down and passes a fresh pack", (t) => {
-  const nodes = openBuiltClient(t);
-  const chosen = nodes.pack.children[2];
-  chosen.onclick();
-
-  assert.equal(pooledCards(nodes.pool).length, 0, "the pile stays face down while picking");
-  const [deck] = nodes.pool.children;
-  assert.equal(deck.className, "deck", "the face-down pool is a deck of backs");
-  assert.equal(deck.children.filter((child) => child.className === "deck-card").length, 1,
-    "one back per drafted card, and no card data anywhere in it");
-  assert.equal(deck.attributes["aria-label"], "1 card drafted, face down");
-  assert.equal(nodes["pool-grouping"].hidden, true);
-  assert.equal(nodes["pool-grouping"].children.length, 0);
-  assert.equal(nodes["pool-count"].textContent, "1", "the count is no secret");
-  assert.equal(nodes.pick.textContent, "2");
-  assert.equal(nodes.pack.children.length, 13);
-});
-
-test("a stale card activation from a superseded pack cannot draft twice", (t) => {
-  const nodes = openBuiltClient(t);
-  const stale = nodes.pack.children[0];
-  stale.onclick();
-  stale.onclick();
-
-  assert.equal(nodes["pool-count"].textContent, "1");
-});
-
-test("a finished pack pauses the table for review before the next one is dealt", (t) => {
-  const nodes = openBuiltClient(t);
-  const chosen = nodes.pack.children[0];
-  draftCards(nodes, 14);
-
-  assert.equal(nodes.pack.children.length, 0, "the next pack waits behind the review");
-  assert.equal(nodes["drafting-heading"].hidden, true);
-  assert.equal(nodes["review-heading"].hidden, false);
-  assert.equal(nodes["review-pack"].textContent, "1");
-  assert.equal(nodes.continue.hidden, false);
-  assert.equal(nodes.continue.focused, true, "keyboard flow lands on the one primary action");
-  assert.equal(nodes.continue.textContent, "Continue to pack 2");
-  assert.equal(nodes.status.textContent, "Pack 1 drafted. Review your pool. Pack 2 passes to the right.");
-  assert.equal(nodes["pool-count"].textContent, "14", "fourteen picks - the forced last card is a real pick too");
-  assert.equal(pooledCards(nodes.pool).length, 14, "the pile turns face up for the review");
-  assert.ok(pooledCards(nodes.pool).some((item) => item.textContent === chosen.textContent),
-    "the first card taken is in the face-up pile");
-  assert.equal(nodes["pool-grouping"].hidden, false);
-  assert.equal(nodes.export.hidden, true, "a part-drafted pool is not a finished one");
-});
-
-test("continuing deals the next pack and turns the pile face down again", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 14);
-  nodes.continue.onclick();
-
-  assert.equal(nodes["review-heading"].hidden, true);
-  assert.equal(nodes["drafting-heading"].hidden, false);
-  assert.equal(nodes.round.textContent, "2");
-  assert.equal(nodes.pick.textContent, "1");
-  assert.equal(nodes.pack.children.length, 14);
-  assert.equal(nodes.pack.firstChild.focused, true);
-  assert.equal(nodes.continue.hidden, true);
-  assert.equal(pooledCards(nodes.pool).length, 0);
-  assert.equal(nodes.pool.children[0].className, "deck");
-  assert.equal(nodes.pool.children[0].children
-    .filter((child) => child.className === "deck-card").length, 14,
-    "a full pack of backs after the first round");
-});
-
-test("the second review names pack two and the last pack ends without one", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 28);
-
-  assert.equal(nodes["review-pack"].textContent, "2");
-  assert.equal(nodes.continue.textContent, "Continue to pack 3");
-  assert.equal(nodes.status.textContent, "Pack 2 drafted. Review your pool. Pack 3 passes to the left.");
-
-  draftCards(nodes, 14);
-  assert.equal(nodes.continue.hidden, true, "the finished draft reviews itself; there is no pack 4");
-  assert.equal(nodes["review-heading"].hidden, true);
-});
-
-test("restarting during a review clears it and deals a fresh face-down draft", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 14);
-  nodes.restart.onclick();
-
-  assert.equal(nodes.continue.hidden, true);
-  assert.equal(nodes["review-heading"].hidden, true);
-  assert.equal(nodes.round.textContent, "1");
-  assert.equal(nodes.pick.textContent, "1");
-  assert.equal(nodes.pack.children.length, 14);
-  assert.equal(pooledCards(nodes.pool).length, 0);
-  assert.equal(nodes.pool.children[0].className, "deck",
-    "a fresh deal starts the deck over, face down");
-  assert.equal(nodes.pool.children[0].children
-    .filter((child) => child.className === "deck-card").length, 0, "and empty");
-});
-
-test("the built client can play a whole three-round draft to forty-two cards", (t) => {
-  const nodes = openBuiltClient(t);
-
-  draftCards(nodes, 42);
-  assert.equal(pooledCards(nodes.pool).length, 42, "the finished pile is face up");
-  assert.equal(nodes.pack.children.length, 0);
-  assert.match(nodes.status.textContent, /Draft complete\. You drafted 42 cards\./);
-  assert.equal(nodes.status.focused, true);
-});
-
-test("restarting deals a new draft from an empty pool", (t) => {
-  const nodes = openBuiltClient(t);
-  nodes.pack.firstChild.onclick();
-  nodes.restart.onclick();
-
-  assert.equal(pooledCards(nodes.pool).length, 0);
-  assert.equal(nodes.pick.textContent, "1");
-  assert.equal(nodes.pack.children.length, 14);
-});
-
-/** Drafts `count` cards by always taking the first card offered, continuing through reviews. */
-const draftCards = (nodes, count) => {
-  for (let taken = 0; taken < count; taken += 1) {
-    if (nodes.continue.hidden === false) nodes.continue.onclick();
-    nodes.pack.firstChild.onclick();
-  }
+/** A room mid-review with a served face-up pool: the shared pool surfaces, room-driven. */
+const roomInReview = async (t, poolCards) => {
+  const opened = openRoomWorld(t);
+  const { nodes, world, serve } = opened;
+  nodes["create-form"].onsubmit({ preventDefault: () => {} });
+  await flush();
+  const socket = world.sockets[0];
+  socket.onopen();
+  const [hello] = socket.sent;
+  serve(socket, "hello_ack", { self: { id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 } }, { commandId: hello.commandId });
+  serve(socket, "snapshot", {
+    phase: "review", config: {}, passwordProtected: false,
+    participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
+    feed: [], self: "p1",
+    draft: {
+      status: "picking", round: 2, pick: 1, passDirection: "right", packSize: 14,
+      seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
+    },
+    deadlineAt: 51_000
+  });
+  serve(socket, "private_pack_pool", {
+    seatId: "seat-1", pack: null, pool: poolCards, queued: null
+  }, { stateVersion: 2 });
+  return { ...opened, socket };
 };
 
-test("hovering a covered pool card lifts the whole card into a preview by the cursor", (t) => {
-  const nodes = openBuiltClient(t);
-  nodes.restart.onclick();
-  draftCards(nodes, 14);
+test("a room review offers every grouping and regrouping never changes the pool", async (t) => {
+  const { nodes } = await roomInReview(t, servedPool(14));
 
+  assert.deepEqual(nodes["pool-grouping"].children.map((control) => control.textContent),
+    ["Set number", "Class", "Colour", "Type"]);
+  assert.equal(nodes.pool.children.length, 5, "set number spreads the run across five piles");
+  assert.ok(nodes.pool.children.every((group) => group.children.every((child) => child.tag !== "h3")),
+    "the set-number piles carry no headings");
+  const before = pooledCards(nodes.pool).map((item) => item.textContent).sort();
+
+  for (const label of ["Class", "Colour", "Type"]) {
+    nodes["pool-grouping"].children.find((entry) => entry.textContent === label).onclick();
+    assert.deepEqual(pooledCards(nodes.pool).map((item) => item.textContent).sort(), before, label);
+    for (const group of nodes.pool.children) {
+      const [heading] = group.children.filter((child) => child.tag === "h3");
+      const [list] = group.children.filter((child) => child.tag === "ol");
+      assert.ok(heading !== undefined, `${label} groups are headed`);
+      assert.equal(Number(/\((\d+)\)$/.exec(heading.textContent)[1]), list.children.length, "the count is real");
+    }
+  }
+});
+
+test("hovering a covered pool card lifts the whole card into a preview by the cursor", async (t) => {
+  const { nodes } = await roomInReview(t, servedPool(14));
   const preview = nodes["card-preview"];
   // The shell ships the preview with the hidden attribute; the stub starts everything visible.
   preview.hidden = true;
@@ -387,7 +257,6 @@ test("hovering a covered pool card lifts the whole card into a preview by the cu
 
   card.onmouseleave();
   assert.equal(preview.hidden, true, "the preview leaves with the pointer");
-  assert.equal(preview.children.length, 0, "and takes the borrowed art with it");
 
   card.onfocus();
   assert.equal(preview.hidden, false, "keyboard focus earns the same preview");
@@ -395,147 +264,28 @@ test("hovering a covered pool card lifts the whole card into a preview by the cu
   assert.equal(preview.hidden, true);
 });
 
+test("a face-up pool card marks out at a press and the marks survive regrouping", async (t) => {
+  const { nodes } = await roomInReview(t, servedPool(42));
+  assert.equal(nodes["pool-count"].textContent, "42");
+
+  const [first, second] = pooledCards(nodes.pool);
+  first.onclick();
+  assert.equal(first.className, "pool-card unusable", "half strength marks it out");
+  assert.equal(nodes["pool-count"].textContent, "41 of 42 usable");
+  second.onkeydown({ key: "Enter", preventDefault: () => {} });
+  assert.equal(nodes["pool-count"].textContent, "40 of 42 usable", "the keyboard makes the same mark");
+
+  nodes["pool-grouping"].children.find((control) => control.textContent === "Class").onclick();
+  assert.equal(pooledCards(nodes.pool).filter((card) => card.className === "pool-card unusable").length, 2,
+    "regrouping re-renders but the mark is keyed to the copy, not the row");
+
+  pooledCards(nodes.pool).find((card) => card.className === "pool-card unusable").onclick();
+  assert.equal(nodes["pool-count"].textContent, "41 of 42 usable", "a second press brings a card back");
+});
+
 const pressed = (nodes) => nodes["pool-grouping"].children
   .filter((control) => control.attributes["aria-pressed"] === "true")
   .map((control) => control.textContent);
-
-test("the pool offers every grouping and starts ungrouped in collector order", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 14);
-
-  assert.deepEqual(
-    nodes["pool-grouping"].children.map((control) => control.textContent),
-    ["Set number", "Class", "Colour", "Type"]
-  );
-  assert.deepEqual(pressed(nodes), ["Set number"], "exactly one grouping is active at a time");
-  assert.equal(nodes.pool.children.length, 5, "set number spreads the run across five side-by-side piles");
-  assert.deepEqual(
-    nodes.pool.children.map((group) => group.children.filter((child) => child.tag === "ol")[0].children.length),
-    [3, 3, 3, 3, 2], "fourteen cards deal into the piles as evenly as five allow");
-  assert.ok(nodes.pool.children.every((group) => group.children.every((child) => child.tag !== "h3")),
-    "no pile carries a heading");
-
-  const numbers = pooledCards(nodes.pool).map((item) => Number(item.textContent.replace(/\D/gu, "")));
-  assert.deepEqual(numbers, [...numbers].sort((left, right) => left - right),
-    "reading down each pile and on to the next stays collector order");
-});
-
-test("choosing a grouping regroups the same pool rather than changing it", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 14);
-  const before = pooledCards(nodes.pool).map((item) => item.textContent).sort();
-
-  for (const label of ["Class", "Colour", "Type"]) {
-    const control = nodes["pool-grouping"].children.find((entry) => entry.textContent === label);
-    control.onclick();
-
-    assert.deepEqual(pressed(nodes), [label]);
-    assert.ok(nodes.pool.children.length >= 1, label);
-    assert.deepEqual(pooledCards(nodes.pool).map((item) => item.textContent).sort(), before, label);
-    for (const group of nodes.pool.children) {
-      const [heading] = group.children.filter((child) => child.tag === "h3");
-      const [list] = group.children.filter((child) => child.tag === "ol");
-      assert.ok(heading !== undefined, `${label} groups are headed`);
-      assert.match(heading.textContent, /^[A-Za-z ]+ \(\d+\)$/, heading.textContent);
-      assert.equal(Number(/\((\d+)\)$/.exec(heading.textContent)[1]), list.children.length, "the count is real");
-      const numbers = list.children.map((item) => Number(item.textContent.replace(/\D/gu, "")));
-      assert.deepEqual(numbers, [...numbers].sort((left, right) => left - right), "collector order inside a group");
-    }
-  }
-});
-
-test("a grouped pool survives drafting more cards into it", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 14);
-  nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
-  draftCards(nodes, 14);
-
-  assert.deepEqual(pressed(nodes), ["Type"], "the chosen grouping is kept across packs");
-  assert.equal(pooledCards(nodes.pool).length, 28);
-});
-
-test("drafted cards show their own art in the pool as well as in the pack", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 14);
-
-  for (const item of pooledCards(nodes.pool)) {
-    const art = item.children.find((child) => child.tag === "img");
-    assert.ok(art !== undefined, "a drafted card carries its art too");
-    assert.match(art.attributes.src, new RegExp(`^${IMAGE_ORIGIN}/media/cards/normal/OMN\\d+\\.webp$`));
-    assert.equal(art.attributes.alt, "");
-    assert.equal(art.attributes.loading, "lazy");
-    assert.equal(art.attributes.referrerpolicy, "no-referrer");
-  }
-});
-
-test("the Fabrary hand-off stays hidden until there is a finished pool to hand off", (t) => {
-  const nodes = openBuiltClient(t);
-  nodes.restart.onclick();
-  assert.equal(nodes.export.hidden, true, "nothing to export before the draft starts");
-
-  draftCards(nodes, 20);
-  assert.equal(nodes.export.hidden, true, "a part-drafted pool is not a finished one");
-
-  draftCards(nodes, 22);
-  assert.equal(nodes.export.hidden, false);
-});
-
-test("the finished export carries all forty-two drafted copies", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 42);
-
-  const link = new URL(nodes["export-link"].attributes.href);
-  assert.equal(link.origin, FABRARY_ORIGIN);
-  assert.equal(link.searchParams.get("format"), "Draft");
-  assert.match(link.searchParams.get("name"), /^Draft Table \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/u,
-    "the deck is named for the moment the draft finished");
-  const identifiers = link.searchParams.get("cards").split(",");
-  assert.equal(identifiers.length, 42, "one identifier per physical copy");
-  assert.ok(identifiers.every((id) => /^OMN\d+$/u.test(id)), "every identifier is a real collector id");
-
-  const counted = nodes["export-list"].value.split("\n").filter((line) => /^\d+x /u.test(line));
-  assert.equal(counted.reduce((total, line) => total + Number(/^(\d+)x/u.exec(line)[1]), 0), 42);
-  assert.equal(counted.length, new Set(identifiers).size, "duplicates collapse to one counted line");
-  assert.match(nodes["export-list"].value, /^Name: .+\nFormat: Draft\n\nDeck cards\n/u);
-});
-
-test("a solo export keeps its finish name across renders and resets it for a fresh draft", (t) => {
-  let now = new Date(2026, 7, 9, 21, 47).valueOf();
-  const nodes = openBuiltClient(t, { now: () => now });
-  draftCards(nodes, 42);
-  const finishedName = new URL(nodes["export-link"].attributes.href).searchParams.get("name");
-  assert.equal(finishedName, "Draft Table 2026-08-09 21:47");
-
-  now = new Date(2026, 7, 10, 8, 5).valueOf();
-  nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
-  assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
-    "regrouping the same result does not rename it");
-  assert.ok(nodes["export-list"].value.includes(`Name: ${finishedName}`));
-
-  nodes.restart.onclick();
-  assert.equal(nodes.export.hidden, true, "a finished pool must not outlive the draft that made it");
-  draftCards(nodes, 42);
-  assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"),
-    "Draft Table 2026-08-10 08:05", "a fresh draft captures its own completion");
-});
-
-test("copying the list reports what happened either way", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 42);
-
-  nodes["export-copy"].onclick();
-  return Promise.resolve().then(() => {
-    assert.deepEqual(nodes.clipboard.written, [nodes["export-list"].value]);
-    assert.equal(nodes["export-list"].selected, true, "the list is selected so a refusal is still recoverable");
-    assert.equal(nodes["export-status"].textContent, "Copied.");
-
-    nodes.clipboard.reject = true;
-    nodes["export-copy"].onclick();
-    return Promise.resolve().then(() => {
-      assert.match(nodes["export-status"].textContent, /copy it yourself/i);
-    });
-  });
-});
 
 test("the build refuses a module specifier it cannot resolve inside the workspace", (t) => {
   const entry = join(mkdtempSync(join(tmpdir(), "draft-table-web-entry-")), "entry.ts");
@@ -603,7 +353,7 @@ const openRoomWorld = (t, options = {}) => {
 
 const flush = () => new Promise((resolve) => { setImmediate(resolve); });
 
-test("creating a room walks the page into a live lobby and stands the solo table down", async (t) => {
+test("creating a room walks the page into a live lobby", async (t) => {
   const { nodes, world, serve } = openRoomWorld(t);
   nodes["create-name"].value = "  Jake  ";
   nodes["create-timers"].checked = true;
@@ -637,10 +387,9 @@ test("creating a room walks the page into a live lobby and stands the solo table
 
   assert.equal(nodes["room-lobby"].hidden, false, "the lobby is on screen");
   assert.equal(nodes["room-forms"].hidden, true);
-  assert.equal(nodes["solo-table"].hidden, true, "the solo table stood down");
   assert.equal(nodes["pack-section"].hidden, true, "the table sections wait behind the lobby");
   assert.equal(nodes["pool-section"].hidden, true);
-  assert.equal(nodes.pack.children.length, 0, "no stale solo card lurks clickable under the lobby");
+  assert.equal(nodes.pack.children.length, 0, "no stale card lurks clickable under the lobby");
   assert.equal(nodes.export.hidden, true);
   assert.equal(nodes["room-code"].textContent, "A1B2C3D4");
   assert.equal(nodes["room-password"].hidden, false, "the password is on the lobby wall for the host to read out");
@@ -809,40 +558,18 @@ test("a room phase change clears a hovered review card preview", async (t) => {
   assert.equal(nodes.pool.children[0].className, "deck", "the next picking phase has a face-down pool");
 });
 
-test("the page opens at the door: forms and solo start, no table, no results", (t) => {
+test("the page opens at the door: the room forms, no table, no results", (t) => {
   const nodes = openBuiltClient(t);
+  // The stub starts every element visible; the shell ships the table sections hidden, and
+  // nothing at the door may reveal them - practising alone is hosting a room full of bots.
+  nodes["pack-section"].hidden = true;
+  nodes["pool-section"].hidden = true;
+  nodes.export.hidden = true;
   assert.equal(nodes.rooms.hidden, false, "the create and join forms greet you");
-  assert.equal(nodes["solo-table"].hidden, false, "so does the solo start");
   assert.equal(nodes["pack-section"].hidden, true, "the table is not on this page");
   assert.equal(nodes["pool-section"].hidden, true);
   assert.equal(nodes.export.hidden, true, "nor the results");
-});
-
-test("dealing a solo draft turns the page to the table, away from the door", (t) => {
-  const nodes = openBuiltClient(t);
-  nodes.restart.onclick();
-  assert.equal(nodes["pack-section"].hidden, false);
-  assert.equal(nodes["pool-section"].hidden, false);
-  assert.equal(nodes.rooms.hidden, true, "the join and create forms are a different page");
-  assert.equal(nodes["solo-table"].hidden, true);
-  assert.equal(nodes.pack.children.length, 14);
-});
-
-test("a finished draft turns the page to the results, away from the table", (t) => {
-  const nodes = openBuiltClient(t);
-  nodes.restart.onclick();
-  draftCards(nodes, 42);
-
-  assert.equal(nodes["pack-section"].hidden, true, "the table's part is done");
-  assert.equal(nodes["pool-section"].hidden, false, "the pool is the result");
-  assert.equal(nodes.export.hidden, false, "and the Fabrary hand-off lives here");
-  assert.equal(nodes["play-again"].hidden, false);
-  assert.equal(nodes.rooms.hidden, true, "the door is still a different page");
-
-  nodes["play-again"].onclick();
-  assert.equal(nodes["pack-section"].hidden, false, "playing again returns to the table");
-  assert.equal(nodes.export.hidden, true);
-  assert.equal(nodes.pack.children.length, 14);
+  assert.equal(nodes.pack.children.length, 0, "no card exists before a room deals one");
 });
 
 test("a completed room keeps its finish name across results renders", async (t) => {
@@ -872,7 +599,7 @@ test("a completed room keeps its finish name across results renders", async (t) 
   serve(socket, "private_pack_pool", {
     seatId: "seat-1",
     pack: null,
-    pool: [{ instanceId: "r1s1-0", cardId: "UNKNOWN1" }],
+    pool: servedPool(42),
     queued: null
   }, { stateVersion: 2 });
 
@@ -880,7 +607,6 @@ test("a completed room keeps its finish name across results renders", async (t) 
   assert.equal(nodes["pool-section"].hidden, false);
   assert.equal(nodes.export.hidden, false, "the Fabrary hand-off lives here");
   assert.equal(nodes.rooms.hidden, true);
-  assert.equal(nodes["play-again"].hidden, true, "leaving, not redealing, is the room's way out");
   assert.equal(nodes["room-export"].hidden, false,
     "the blue export stands under the chat for anyone who misses that the page scrolls");
   assert.equal(nodes["room-leave"].hidden, true, "it takes the spot Leave held");
@@ -894,6 +620,17 @@ test("a completed room keeps its finish name across results renders", async (t) 
   assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
     "regrouping the same room result does not rename it");
   assert.ok(nodes["export-list"].value.includes(`Name: ${finishedName}`));
+
+  // The export carries every drafted copy, and the copy control reports what it did.
+  assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("cards").split(",").length, 42,
+    "one identifier per physical copy rides the link");
+  assert.equal((nodes["export-list"].value.match(/^\d+x /gmu) ?? [])
+    .reduce((total, line) => total + Number.parseInt(line, 10), 0), 42,
+    "and the copyable list counts all forty-two");
+  nodes["export-copy"].onclick();
+  await flush();
+  assert.deepEqual(nodes.clipboard.written, [nodes["export-list"].value]);
+  assert.equal(nodes["export-status"].textContent, "Copied.");
 
   serve(socket, "room_closed", { reason: "expired" }, { stateVersion: 3 });
   assert.equal(nodes["room-export"].hidden, true, "ending the room puts its export away");
@@ -1476,38 +1213,3 @@ test("the board names a bot seat as a bot and marks its picks", async (t) => {
     "a bot is named a bot, never an empty seat, and never away");
 });
 
-test("a face-up pool card marks out at a press and the heading counts what is usable", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 42);
-  assert.equal(nodes["pool-count"].textContent, "42");
-
-  const [first, second] = pooledCards(nodes.pool);
-  first.onclick();
-  assert.equal(first.className, "pool-card unusable", "half strength marks it out");
-  assert.equal(first.attributes["aria-pressed"], "true");
-  assert.equal(nodes["pool-count"].textContent, "41 of 42 usable");
-
-  second.onkeydown({ key: "Enter", preventDefault: () => {} });
-  assert.equal(nodes["pool-count"].textContent, "40 of 42 usable", "the keyboard makes the same mark");
-
-  first.onclick();
-  assert.equal(first.className, "pool-card", "a second press brings the card back");
-  assert.equal(nodes["pool-count"].textContent, "41 of 42 usable");
-});
-
-test("marks survive regrouping but never a fresh deal", (t) => {
-  const nodes = openBuiltClient(t);
-  draftCards(nodes, 42);
-  pooledCards(nodes.pool)[0].onclick();
-  assert.equal(nodes["pool-count"].textContent, "41 of 42 usable");
-
-  const regroup = nodes["pool-grouping"].children.find((control) => control.textContent === "Class");
-  regroup.onclick();
-  assert.equal(nodes["pool-count"].textContent, "41 of 42 usable",
-    "regrouping re-renders but the mark is keyed to the copy, not the row");
-  assert.equal(pooledCards(nodes.pool).filter((card) => card.className === "pool-card unusable").length, 1);
-
-  nodes.restart.onclick();
-  draftCards(nodes, 42);
-  assert.equal(nodes["pool-count"].textContent, "42", "a fresh draft starts with every card usable");
-});

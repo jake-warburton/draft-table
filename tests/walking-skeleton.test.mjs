@@ -37,7 +37,7 @@ test("the bundle-size report measures completed built output rather than source 
   t.after(() => rmSync(dist, { recursive: true, force: true }));
 
   execFileSync("npm", ["run", "build"], { cwd: root, stdio: "pipe" });
-  const sourceBytes = ["index.html", "styles.css", "src/main.ts", "src/table.ts", "src/cards.ts"]
+  const sourceBytes = ["index.html", "styles.css", "src/main.ts", "src/room-page.ts", "src/cards.ts"]
     .map((name) => statSync(fromRoot(`apps/web/${name}`)).size)
     .reduce((total, bytes) => total + bytes, 0);
   const builtBytes = ["index.html", "styles.css"]

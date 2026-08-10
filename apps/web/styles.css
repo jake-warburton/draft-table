@@ -71,7 +71,6 @@ section {
 }
 
 .door-card h3,
-.solo-card h2,
 #export h2 {
   margin: 0 0 1rem;
   font-size: 0.8rem;
@@ -224,20 +223,6 @@ a.link-button:hover {
   background: transparent;
 }
 
-/* ---------- The solo card and footer live below the door. ---------- */
-
-.solo-card {
-  margin-top: 1.25rem;
-  padding: 1.5rem;
-  background: var(--panel-solid);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-}
-
-.solo-card p {
-  margin-top: 0;
-}
-
 /* ---------- The table: pack, statuses, and the pool. ---------- */
 
 h2 {
@@ -338,11 +323,6 @@ h2 {
   background: var(--accent);
   color: #0b0e18;
   font-weight: 700;
-}
-
-/* Between packs the table pauses for review; continuing is the one primary action on screen. */
-#continue {
-  margin-top: 1rem;
 }
 
 .pool-hidden {
