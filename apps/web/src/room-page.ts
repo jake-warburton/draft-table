@@ -661,8 +661,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
   const applyFrame = (frame: ServerFrame): void => {
     if (state === null) return;
     const payload = frame.payload as Record<string, unknown>;
-    const applyPhase = (phase: RoomPageState["phase"]): void => {
-      if (phase === "complete" && roomCompletedAt === null) roomCompletedAt = new Date();
+    const applyPhase = (phase: RoomPageState["phase"], completedAt?: number): void => {
+      if (phase === "complete" && completedAt !== undefined) roomCompletedAt = new Date(completedAt);
+      else if (phase === "complete" && roomCompletedAt === null) roomCompletedAt = new Date();
       if (phase !== "complete" && state?.phase === "complete") roomCompletedAt = null;
       state!.phase = phase;
     };
@@ -673,10 +674,12 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
         return;
       }
       case "snapshot": {
-        applyPhase(payload.phase as RoomPageState["phase"]);
+        const snapshotFeed = ((payload.feed ?? []) as FeedEntry[]).slice(-MAX_FEED_LINES);
+        const completionEvent = snapshotFeed.find((entry) => entry.type === "completion");
+        applyPhase(payload.phase as RoomPageState["phase"], completionEvent?.at);
         state.participants = (payload.participants ?? []) as PublicParticipant[];
         state.config = (payload.config ?? null) as RoomConfigState | null;
-        state.feed = ((payload.feed ?? []) as FeedEntry[]).slice(-MAX_FEED_LINES);
+        state.feed = snapshotFeed;
         const draft = payload.draft as Record<string, unknown> | undefined;
         if (draft !== undefined) {
           state.round = draft.round as number;
@@ -749,6 +752,9 @@ export const initRoomsPage = (regions: RoomPageRegions): void => {
       }
       case "feed_appended": {
         const entry = payload.event as FeedEntry;
+        if (entry.type === "completion" && state.phase === "complete") {
+          roomCompletedAt = new Date(entry.at);
+        }
         // Only a line that actually shows in the story box pops; silent event types stay silent.
         if (feedLine(entry) !== "") sounds.pop();
         appendFeed(entry);

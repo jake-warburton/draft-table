@@ -1,8 +1,9 @@
 /**
- * The Worker's dynamic routes.
+ * The Worker's routes.
  *
- * There are only two: create a room, and open a socket into one. Everything else a browser asks
- * for is a static asset, so this file stays deliberately small. It mints and reads room codes,
+ * Two room-backed dynamic routes create a room and open its socket; the public health heartbeat
+ * is stateless, and everything else a browser asks for is a static asset. This file stays
+ * deliberately small. It mints and reads room codes,
  * turns away traffic a room object should never have to see, and then gets out of the way. Room
  * state, passwords, identity credentials, and every rule of the draft belong to the object.
  *

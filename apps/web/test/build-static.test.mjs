@@ -572,8 +572,10 @@ test("the page opens at the door: the room forms, no table, no results", (t) => 
   assert.equal(nodes.pack.children.length, 0, "no card exists before a room deals one");
 });
 
-test("a completed room keeps its finish name across results renders", async (t) => {
+test("a completed room keeps its server finish name across reconnects and results renders", async (t) => {
   let now = new Date(2026, 7, 9, 21, 47).valueOf();
+  const completedAt = new Date(2026, 7, 8, 14, 31).valueOf();
+  const completion = { at: completedAt, type: "completion", name: "" };
   const { nodes, world, serve } = openRoomWorld(t, { now: () => now });
   nodes["create-form"].onsubmit({ preventDefault: () => {} });
   await flush();
@@ -595,6 +597,7 @@ test("a completed room keeps its finish name across results renders", async (t) 
     phase: "complete", status: "complete", round: 3, pick: 13, passDirection: "left", packSize: 0,
     seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
   }, { stateVersion: 2 });
+  serve(socket, "feed_appended", { event: completion }, { stateVersion: 2 });
   now = new Date(2026, 7, 10, 8, 5).valueOf();
   serve(socket, "private_pack_pool", {
     seatId: "seat-1",
@@ -613,9 +616,21 @@ test("a completed room keeps its finish name across results renders", async (t) 
   assert.equal(nodes["room-export"].attributes.href, nodes["export-link"].attributes.href,
     "both export doors open the same pre-filled import");
   const finishedName = new URL(nodes["export-link"].attributes.href).searchParams.get("name");
-  assert.equal(finishedName, "Draft Table 2026-08-09 21:47");
+  assert.equal(finishedName, "Draft Table 2026-08-08 14:31");
 
   now = new Date(2026, 7, 11, 9, 6).valueOf();
+  serve(socket, "snapshot", {
+    phase: "complete", config: {}, passwordProtected: false,
+    participants: [{ id: "p1", name: "Drafter 1", host: true, connected: true, seat: 0 }],
+    feed: [completion], self: "p1",
+    draft: {
+      status: "complete", round: 3, pick: 13, passDirection: "left", packSize: 0,
+      seats: [{ seatId: "seat-1", participantId: "p1", connected: true, hasQueued: false }]
+    }
+  }, { stateVersion: 2 });
+  assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
+    "a reconnect snapshot uses the persisted completion moment, not its observation time");
+
   nodes["pool-grouping"].children.find((entry) => entry.textContent === "Type").onclick();
   assert.equal(new URL(nodes["export-link"].attributes.href).searchParams.get("name"), finishedName,
     "regrouping the same room result does not rename it");
